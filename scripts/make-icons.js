@@ -22,6 +22,7 @@ const ICONS = [
   ['care', 'clean_hands', '#B05E46'],
   ['temp', 'thermometer', '#9A4E63'],
   ['jaundice', 'water_drop', '#A97820'],
+  ['bath', 'bathtub', '#3E7C8A'],
   ['meal', 'rice_bowl', '#6B743F'],
   ['mile', 'star', '#A47C22'],
   ['note', 'sticky_note_2', '#7A6248'],

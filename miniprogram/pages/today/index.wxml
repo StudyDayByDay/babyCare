@@ -37,7 +37,11 @@
       </view>
       <view class="board-name">{{baby.nickname}}</view>
       <view class="board-meta">
-        <text class="board-day">第 {{nums.day}} 天</text>
+        <view class="board-day">
+          <text class="board-day-prefix">第</text>
+          <text class="board-day-num num">{{nums.day}}</text>
+          <text class="board-day-unit">天</text>
+        </view>
         <text class="board-stage">{{heroMeta}}</text>
       </view>
       <view class="board-divider"></view>

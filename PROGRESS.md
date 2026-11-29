@@ -4,6 +4,14 @@
 
 ## 当前状态
 
+2026-11-29：首页天数徽章 + 洗澡记录（未提交 git）。
+
+- 首页“第 N 天”从小字 pill 改成大徽章：64rpx 高、数字 40rpx 白字实心、前缀/单位 28rpx，和阶段并排，一眼能看到第几天。
+- 新增「洗澡」简单记录项：`shared/recordTypes.js` 加 bath，一个“洗了多久”stepper（1–120 分钟，预设 5/10/15/20/30 分钟），记录时间沿用记一笔的时间卡；已同步到 `miniprogram/utils/recordTypes.js` 和 `cloudfunctions/babyApi/lib/recordTypes.js`。
+- 新增 bath 图标 `miniprogram/images/icons/bath.png`（Material bathtub，#3E7C8A）和 `--tone-bath` / `.tone-bath`（#E8F2F4）；`scripts/make-icons.js` 已加。
+- 护理页移除「洗澡」勾选，避免和新的洗澡记录重复；旧 dailySheets 里的 bath 仍通过 careMap 显示。
+- 云函数 `babyApi` 需要重新上传，洗澡记录才能保存和读取。
+
 2026-11-22：第三轮色板 + 首页顶部信息卡（未提交 git）。
 
 - 色板改为「奶油 · 玫瑰 · 鼠尾草」：底 `#FBF6F1`、主色 `#B06A75`、实心按钮 `#9F5563`、浅玫瑰底 `#F7E9EC`、提醒 `#8F5F12`、成功 `#3F5F44`；旧的陶土色板全部替换。

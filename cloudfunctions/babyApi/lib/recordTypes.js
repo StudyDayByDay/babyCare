@@ -77,6 +77,30 @@ const SIMPLE = [
         fallback: ''
       }
     ]
+  },
+  {
+    key: 'bath',
+    title: '洗澡',
+    hint: '洗了多久',
+    formTitle: '记洗澡',
+    formHint: '记下洗澡用了多久，不判断。',
+    tone: 'bath',
+    icon: 'bath',
+    stages: [],
+    fields: [
+      {
+        kind: 'stepper',
+        key: 'minutes',
+        label: '洗了多久',
+        unit: '分钟',
+        min: 1,
+        max: 120,
+        step: 1,
+        fallback: 10,
+        presets: [5, 10, 15, 20, 30],
+        headline: true
+      }
+    ]
   }
 ]
 

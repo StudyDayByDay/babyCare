@@ -38,7 +38,6 @@ Page({
       { key: 'nose', label: '鼻腔' },
       { key: 'hands', label: '洗手' },
       { key: 'nails', label: '剪指甲' },
-      { key: 'bath', label: '洗澡' },
       { key: 'moisture', label: '保湿' }
     ],
     eduItems: [

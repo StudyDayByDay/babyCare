@@ -83,6 +83,7 @@ page {
   --tone-care: #F9EDE8;
   --tone-temp: #F8ECF0;
   --tone-jaundice: #FAF3DE;
+  --tone-bath: #E8F2F4;
   --tone-solid: #F1F2E5;
   --tone-mile: #FAF3DF;
   --tone-note: #F4EFE8;
@@ -126,6 +127,7 @@ page {
 .tone-care { background: var(--tone-care); }
 .tone-temp { background: var(--tone-temp); }
 .tone-jaundice { background: var(--tone-jaundice); }
+.tone-bath { background: var(--tone-bath); }
 .tone-solid { background: var(--tone-solid); }
 .tone-mile { background: var(--tone-mile); }
 .tone-note { background: var(--tone-note); }
@@ -1196,16 +1198,26 @@ view.input {
 .board-day {
   display: inline-flex;
   align-items: center;
-  min-height: 44rpx;
-  margin-right: 12rpx;
-  padding: 0 16rpx;
-  border-radius: 8rpx;
+  min-height: 64rpx;
+  margin-right: 16rpx;
+  padding: 0 22rpx;
+  border-radius: 16rpx;
   background: var(--brand-strong);
   color: #FFFFFF;
-  font-size: var(--fs-caption);
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1;
   white-space: nowrap;
+}
+.board-day-prefix,
+.board-day-unit {
+  font-size: var(--fs-label);
+  opacity: 0.9;
+}
+.board-day-num {
+  margin: 0 4rpx;
+  font-size: var(--fs-title);
+  font-weight: 700;
+  line-height: 1;
 }
 .board-stage {
   flex: 1;

@@ -81,6 +81,16 @@ assert(jaundice.value === 171 && jaundice.unit === 'μmol/L' && jaundice.site ==
 let rejected = false
 try { sanitizePayload('jaundice', { value: 0, unit: 'mg/dL' }) } catch (err) { rejected = err.message.indexOf('数字') >= 0 }
 assert(rejected, '黄疸没有数字时不保存')
+const weight = sanitizePayload('weight', { grams: 3520 })
+assert(weight.grams === 3520, '体重记克数')
+const height = sanitizePayload('height', { cm: 51.2 })
+assert(height.cm === 51.2, '身长记厘米')
+let weightRejected = false
+try { sanitizePayload('weight', { grams: 0 }) } catch (err) { weightRejected = err.message.indexOf('克') >= 0 }
+assert(weightRejected, '体重没有数字时不保存')
+let heightRejected = false
+try { sanitizePayload('height', { cm: 0 }) } catch (err) { heightRejected = err.message.indexOf('厘米') >= 0 }
+assert(heightRejected, '身长没有数字时不保存')
 const fs = require('fs')
 const path = require('path')
 const catalog = fs.readFileSync(path.join(__dirname, 'recordTypes.js'))

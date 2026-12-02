@@ -23,6 +23,8 @@ const ICONS = [
   ['temp', 'thermometer', '#9A4E63'],
   ['jaundice', 'water_drop', '#A97820'],
   ['bath', 'bathtub', '#3E7C8A'],
+  ['weight', 'monitor_weight', '#3F5F44'],
+  ['length', 'straighten', '#3F5F44'],
   ['meal', 'rice_bowl', '#6B743F'],
   ['mile', 'star', '#A47C22'],
   ['note', 'sticky_note_2', '#7A6248'],

@@ -101,6 +101,58 @@ const SIMPLE = [
         headline: true
       }
     ]
+  },
+  {
+    key: 'weight',
+    title: '体重',
+    hint: '照秤上的克数',
+    formTitle: '记体重',
+    formHint: '照秤上的克数记，不判断胖不胖。',
+    tone: 'growth',
+    icon: 'weight',
+    stages: [],
+    fields: [
+      {
+        kind: 'stepper',
+        key: 'grams',
+        label: '体重',
+        unit: '克',
+        min: 400,
+        max: 40000,
+        step: 10,
+        fallback: 0,
+        presets: [3000, 5000, 8000, 12000],
+        headline: true,
+        positive: true,
+        emptyMessage: '记下秤上的克数'
+      }
+    ]
+  },
+  {
+    key: 'height',
+    title: '身长',
+    hint: '也就是身高',
+    formTitle: '记身长',
+    formHint: '量到多少厘米就记多少，不判断高不高。',
+    tone: 'growth',
+    icon: 'length',
+    stages: [],
+    fields: [
+      {
+        kind: 'stepper',
+        key: 'cm',
+        label: '身长',
+        unit: '厘米',
+        min: 20,
+        max: 160,
+        step: 0.1,
+        fallback: 0,
+        presets: [50, 65, 80, 100],
+        headline: true,
+        positive: true,
+        emptyMessage: '记下量到的厘米'
+      }
+    ]
   }
 ]
 
@@ -246,9 +298,9 @@ function sanitizeSimple(spec, src, deps) {
     }
     if (field.kind === 'stepper') {
       const range = rangeFor(field, out)
-      const n = num(input[field.key], range.min, range.max)
-      if (field.positive && !(n > 0)) throw badInput(field.emptyMessage || '记下数字')
-      out[field.key] = n
+      const raw = Number(input[field.key])
+      if (field.positive && !(raw > 0)) throw badInput(field.emptyMessage || '记下数字')
+      out[field.key] = num(input[field.key], range.min, range.max)
     }
   })
   return out

@@ -20,7 +20,7 @@
     <view class="page-head">
       <view class="page-head-main">
         <view class="display">身高体重</view>
-        <view class="caption mt-1">儿保或在家量到的数字。这里不画正常范围。</view>
+        <view class="caption mt-1">一次量完可以连着记，也能记头围。只记体重或身长，用记录页。这里不画正常范围。</view>
       </view>
       <view class="avatar lg tone-growth"><icon name="growth" size="{{44}}" elder="{{elder}}" /></view>
     </view>

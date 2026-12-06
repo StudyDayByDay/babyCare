@@ -96,6 +96,30 @@ const path = require('path')
 const catalog = fs.readFileSync(path.join(__dirname, 'recordTypes.js'))
 assert(catalog.equals(fs.readFileSync(path.join(__dirname, '../../../shared/recordTypes.js'))), '记录项目录和 shared 不一致')
 assert(catalog.equals(fs.readFileSync(path.join(__dirname, '../../../miniprogram/utils/recordTypes.js'))), '记录项目录和小程序不一致')
+const whoShared = fs.readFileSync(path.join(__dirname, '../../../shared/whoGrowth.js'))
+assert(whoShared.equals(fs.readFileSync(path.join(__dirname, '../../../miniprogram/utils/whoGrowth.js'))), '生长标准表不一致')
+const { band } = require('../../../shared/whoGrowth.js')
+const { collectPoints, ageInMonths } = require('../../../miniprogram/utils/growthCurve.js')
+const boyBirth = band('男', 'weight', 0)
+assert(boyBirth[0] === 2500 && boyBirth[1] === 3300 && boyBirth[2] === 4300, '男孩出生体重对照线')
+const boyLength = band('男', 'height', 0)
+assert(boyLength[0] === 46.3 && boyLength[1] === 49.9 && boyLength[2] === 53.4, '男孩出生身长对照线')
+const boyLen24 = band('男', 'height', 24)
+assert(boyLen24[0] === 82.1 && boyLen24[1] === 87.8 && boyLen24[2] === 93.6, '2 岁仍用躺着量的身长')
+const boyHead = band('男', 'head', 60)
+assert(boyHead[0] === 47.9 && boyHead[1] === 50.7 && boyHead[2] === 53.5, '5 岁男孩头围对照线')
+assert(ageInMonths('2026-01-01', '2026-01-01') === 0, '出生日月龄是 0')
+const baby = { birthday: '2026-01-01', gender: '女', birthWeightG: 3200, birthLengthCm: 50, birthHeadCm: 34 }
+const merged = collectPoints(baby, [
+  { _id: 'm1', day: '2026-02-01', weightG: 4500, heightCm: 55, headCm: 37 }
+], [
+  { day: '2026-02-01', weightG: 4100, heightCm: null },
+  { day: '2026-03-01', weightG: 5200, heightCm: null, _id: 'r1' }
+], 'weight')
+assert(merged[0].day === '2026-01-01' && merged[0].value === 3200 && merged[0].source === 'birth', '出生体重在曲线上')
+const feb = merged.filter((item) => item.day === '2026-02-01')
+assert(feb.length === 1 && feb[0].value === 4500 && feb[0].source === 'measure', '同一天以身高体重页为准')
+assert(merged.some((item) => item.day === '2026-03-01' && item.source === 'record' && item.id === 'r1'), '记录页的体重进入曲线')
 
 const plan = dueDays('2026-11-08')
 const byKey = {}

@@ -1821,3 +1821,46 @@ view.input {
 .dose-edit {
   padding-top: var(--sp-2);
 }
+
+.growth-chart {
+  width: 100%;
+  height: 440rpx;
+  margin-top: var(--sp-3);
+  display: block;
+}
+.elder .growth-chart {
+  height: 520rpx;
+}
+.growth-readout {
+  margin-top: var(--sp-3);
+  font-size: var(--fs-heading);
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.growth-legend {
+  display: flex;
+  margin-top: var(--sp-2);
+}
+.growth-legend-item {
+  display: flex;
+  align-items: center;
+  margin-right: var(--sp-4);
+  font-size: var(--fs-caption);
+  color: var(--ink-2);
+}
+.growth-swatch {
+  width: 32rpx;
+  height: 8rpx;
+  margin-right: 8rpx;
+  border-radius: 8rpx;
+}
+.growth-swatch.own {
+  background: var(--brand-strong);
+}
+.growth-swatch.ref {
+  background: var(--ink-3);
+}
+.list-row.is-selected {
+  background: var(--surface-2);
+}

@@ -20,9 +20,34 @@
     <view class="page-head">
       <view class="page-head-main">
         <view class="display">身高体重</view>
-        <view class="caption mt-1">一次量完可以连着记，也能记头围。只记体重或身长，用记录页。这里不画正常范围。</view>
+        <view class="caption mt-1">一次量完可以连着记，也能记头围。曲线按月龄连起来，不判断高矮胖瘦。</view>
       </view>
       <view class="avatar lg tone-growth"><icon name="growth" size="{{44}}" elder="{{elder}}" /></view>
+    </view>
+
+    <view class="card">
+      <view class="section-head">
+        <view class="card-title">生长发育曲线</view>
+      </view>
+      <view class="segmented">
+        <view class="segmented-item {{metric === 'weight' ? 'on' : ''}}" data-metric="weight" bindtap="onMetric" hover-class="is-pressed">体重</view>
+        <view class="segmented-item {{metric === 'height' ? 'on' : ''}}" data-metric="height" bindtap="onMetric" hover-class="is-pressed">身长</view>
+        <view class="segmented-item {{metric === 'head' ? 'on' : ''}}" data-metric="head" bindtap="onMetric" hover-class="is-pressed">头围</view>
+      </view>
+      <view class="caption mt-2">{{curveNote}}</view>
+      <view class="caption mt-1" wx:if="{{pretermNote}}">{{pretermNote}}</view>
+      <canvas type="2d" id="growth-chart" class="growth-chart"></canvas>
+      <view class="growth-readout">{{readout}}</view>
+      <view class="pair mt-2" wx:if="{{pointKind === 'record' && pointId}}">
+        <button class="btn btn-secondary" hover-class="is-pressed" bindtap="editPoint">修改</button>
+        <button class="btn btn-danger-ghost" hover-class="is-pressed" bindtap="removePoint">删除</button>
+      </view>
+      <view class="caption mt-2" wx:elif="{{pointKind === 'record'}}">到记录页切到这一天，在流水里点开这条，可以修改或删除。</view>
+      <view class="caption mt-2" wx:elif="{{pointKind === 'birth'}}">出生时的数字在宝宝档案里改。</view>
+      <view class="growth-legend">
+        <view class="growth-legend-item"><view class="growth-swatch own"></view><text>自己的记录</text></view>
+        <view class="growth-legend-item" wx:if="{{hasRef}}"><view class="growth-swatch ref"></view><text>对照线</text></view>
+      </view>
     </view>
 
     <view wx:if="{{formError}}" class="form-alert">{{formError}}</view>
@@ -59,10 +84,10 @@
     <view class="card">
       <view class="section-head">
         <view class="card-title">历史</view>
-        <view class="sub" wx:if="{{list.length}}">{{list.length}} 次</view>
+        <view class="sub" wx:if="{{history.length}}">{{history.length}} 次</view>
       </view>
       <empty
-        wx:if="{{!list.length}}"
+        wx:if="{{!history.length}}"
         compact
         icon="growth"
         tone="growth"
@@ -70,12 +95,35 @@
         hint="儿保量完身高体重，回来记一笔。"
         elder="{{elder}}"
       />
-      <view class="list-row" wx:for="{{list}}" wx:key="_id" style="animation-delay: {{index * 40 + 160}}ms">
+      <view
+        class="list-row {{item.day === selectedDay ? 'is-selected' : ''}}"
+        wx:for="{{history}}"
+        wx:key="key"
+        data-day="{{item.day}}"
+        bindtap="choose"
+        hover-class="is-pressed"
+        style="animation-delay: {{index * 40 + 160}}ms"
+      >
         <view class="list-text">
           <view class="list-title">{{item.pretty}}</view>
           <view class="list-sub">{{item.text}}</view>
         </view>
-        <button class="btn-text danger" data-id="{{item._id}}" catchtap="remove">删除</button>
+        <view class="dose-actions">
+          <button
+            wx:if="{{item.kind === 'record'}}"
+            class="btn-text"
+            data-id="{{item._id}}"
+            data-type="{{item.type}}"
+            data-day="{{item.day}}"
+            catchtap="editRow"
+          >修改</button>
+          <button
+            class="btn-text danger"
+            data-kind="{{item.kind}}"
+            data-id="{{item._id}}"
+            catchtap="removeRow"
+          >删除</button>
+        </view>
       </view>
     </view>
   </block>

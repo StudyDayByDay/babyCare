@@ -41,19 +41,39 @@ async function deleteGrowth(ctx, data) {
   return { ok: true }
 }
 
+function presentMeasure(item) {
+  return {
+    _id: item._id,
+    day: item.day,
+    weightG: item.weightG,
+    heightCm: item.heightCm,
+    headCm: item.headCm,
+    note: item.note || ''
+  }
+}
+
+function presentGrowthRecord(item) {
+  const payload = item.payload || {}
+  return {
+    _id: item._id,
+    type: item.type,
+    day: item.day,
+    weightG: item.type === 'weight' ? Number(payload.grams) || null : null,
+    heightCm: item.type === 'height' ? Number(payload.cm) || null : null
+  }
+}
+
 async function listGrowth(ctx, data) {
   const baby = await ownBaby(ctx, data.babyId)
-  const list = await fetchWhere(ctx.db, 'growthMeasures', { babyId: baby._id, familyId: baby.familyId })
+  const where = { babyId: baby._id, familyId: baby.familyId }
+  const list = await fetchWhere(ctx.db, 'growthMeasures', where)
+  const records = await fetchWhere(ctx.db, 'records', Object.assign({
+    type: ctx.db.command.in(['weight', 'height'])
+  }, where))
   list.sort((a, b) => (a.day < b.day ? 1 : -1))
   return {
-    list: list.map((item) => ({
-      _id: item._id,
-      day: item.day,
-      weightG: item.weightG,
-      heightCm: item.heightCm,
-      headCm: item.headCm,
-      note: item.note || ''
-    }))
+    list: list.map(presentMeasure),
+    records: records.map(presentGrowthRecord).filter((item) => item.weightG || item.heightCm)
   }
 }
 

@@ -96,33 +96,34 @@
         elder="{{elder}}"
       />
       <view
-        class="list-row {{item.day === selectedDay ? 'is-selected' : ''}}"
+        class="growth-hist {{item.day === selectedDay ? 'is-selected' : ''}}"
         wx:for="{{history}}"
         wx:key="key"
         data-day="{{item.day}}"
         bindtap="choose"
         hover-class="is-pressed"
-        style="animation-delay: {{index * 40 + 160}}ms"
       >
-        <view class="list-text">
+        <view class="growth-hist-top">
           <view class="list-title">{{item.pretty}}</view>
-          <view class="list-sub">{{item.text}}</view>
+          <view class="dose-actions">
+            <button
+              wx:if="{{item.kind === 'record'}}"
+              class="btn-text"
+              data-id="{{item._id}}"
+              data-type="{{item.type}}"
+              data-day="{{item.day}}"
+              catchtap="editRow"
+            >修改</button>
+            <button
+              class="btn-text danger"
+              data-kind="{{item.kind}}"
+              data-id="{{item._id}}"
+              catchtap="removeRow"
+            >删除</button>
+          </view>
         </view>
-        <view class="dose-actions">
-          <button
-            wx:if="{{item.kind === 'record'}}"
-            class="btn-text"
-            data-id="{{item._id}}"
-            data-type="{{item.type}}"
-            data-day="{{item.day}}"
-            catchtap="editRow"
-          >修改</button>
-          <button
-            class="btn-text danger"
-            data-kind="{{item.kind}}"
-            data-id="{{item._id}}"
-            catchtap="removeRow"
-          >删除</button>
+        <view class="mini-stats">
+          <view class="mini-stat" wx:for="{{item.parts}}" wx:for-item="part" wx:key="*this">{{part}}</view>
         </view>
       </view>
     </view>

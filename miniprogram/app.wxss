@@ -1190,7 +1190,7 @@ view.input {
   display: flex;
   align-items: center;
   min-height: var(--timeline-h);
-  padding: var(--sp-3) 0;
+  padding: var(--sp-4) 0;
   border-top: 2rpx solid var(--line);
   animation: fade-up 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
   transition: background 0.16s ease;
@@ -1203,9 +1203,9 @@ view.input {
   background: var(--surface-2);
 }
 .timeline-clock {
-  width: 132rpx;
+  width: 148rpx;
   flex-shrink: 0;
-  margin-right: var(--sp-2);
+  margin-right: var(--sp-3);
   padding: 0;
   color: var(--ink);
   font-size: var(--fs-title);
@@ -1218,7 +1218,7 @@ view.input {
   width: 168rpx;
 }
 .timeline-row .bubble {
-  margin-right: var(--sp-2);
+  margin-right: var(--sp-3);
 }
 .timeline-body {
   flex: 1;
@@ -1227,12 +1227,11 @@ view.input {
 .timeline-title {
   font-size: var(--fs-heading);
   font-weight: 700;
-  line-height: 1.35;
+  line-height: 1.45;
   color: var(--ink);
-  overflow-wrap: anywhere;
 }
 .timeline-meta {
-  margin-top: 6rpx;
+  margin-top: 10rpx;
   font-size: var(--fs-caption);
   color: var(--ink-2);
 }
@@ -2332,8 +2331,24 @@ view.input {
 .growth-swatch.ref {
   background: var(--ink-3);
 }
-.list-row.is-selected {
-  background: var(--brand-soft);
+.growth-hist {
+  padding: 28rpx 0 32rpx;
+  border-top: 2rpx solid var(--line);
+}
+.growth-hist-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.growth-hist.is-selected {
+  margin: 8rpx 0;
+  padding: 24rpx 20rpx 28rpx;
+  border-top-color: transparent;
+  border-radius: 24rpx;
+  background: var(--surface-2);
+}
+.growth-hist .mini-stats {
+  margin-top: 16rpx;
 }
 
 /* ---------- toast-like success pop ---------- */

@@ -6,13 +6,16 @@ const theme = require('../../utils/theme.js')
 
 const NAMES = { weight: '体重', height: '身长', head: '头围' }
 
-function line(item) {
-  const bits = []
-  if (item.weightG) bits.push(weightText(item.weightG))
-  if (item.heightCm) bits.push('身长 ' + item.heightCm + ' 厘米')
-  if (item.headCm) bits.push('头围 ' + item.headCm + ' 厘米')
-  if (item.note) bits.push(item.note)
-  return bits.join('，')
+function measureParts(item) {
+  const parts = []
+  if (item.weightG) {
+    parts.push('体重 ' + item.weightG + ' 克')
+    parts.push('约 ' + (item.weightG / 500).toFixed(2) + ' 斤')
+  }
+  if (item.heightCm) parts.push('身长 ' + item.heightCm + ' 厘米')
+  if (item.headCm) parts.push('头围 ' + item.headCm + ' 厘米')
+  if (item.note) parts.push(item.note)
+  return parts
 }
 
 function valueText(metric, value) {
@@ -75,7 +78,7 @@ Page({
       this.records = data.records || []
       this.setData({
         list: (data.list || []).map((item) => Object.assign({
-          text: line(item),
+          parts: measureParts(item),
           pretty: item.day ? prettyDay(item.day) : ''
         }, item))
       })
@@ -102,7 +105,9 @@ Page({
     const history = this.data.list.map((item) => Object.assign({ kind: 'measure', key: 'm-' + item._id }, item))
     ;(this.records || []).forEach((rec) => {
       const type = rec.type || (rec.weightG ? 'weight' : 'height')
-      const text = rec.weightG ? weightText(rec.weightG) : ('身长 ' + rec.heightCm + ' 厘米')
+      const parts = rec.weightG
+        ? ['体重 ' + rec.weightG + ' 克', '约 ' + (rec.weightG / 500).toFixed(2) + ' 斤', '来自记录']
+        : ['身长 ' + rec.heightCm + ' 厘米', '来自记录']
       history.push({
         key: 'r-' + rec._id,
         kind: 'record',
@@ -110,7 +115,7 @@ Page({
         type,
         day: rec.day,
         pretty: prettyDay(rec.day),
-        text: text + ' · 来自记录'
+        parts
       })
     })
     history.sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0))

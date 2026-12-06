@@ -156,7 +156,7 @@ Material Symbols **Rounded 实心**，由 `scripts/make-icons.js` 生成 128px P
 ### 列表与时间线
 
 - `list-row`：高 ≥104，2rpx 分隔线，左侧图标块，右侧「›」。统计页“有记录的天”每行下面放彩色小胶囊（喂奶 N 次 / 尿布 N 次 / 睡 X 小时）。
-- `timeline-row`：时间列 48rpx/800 是第一信息，其后浅底彩色图标、正文 36rpx、右侧「›」。
+- `timeline-row`：时间列 48rpx/800 是第一信息，其后浅底彩色图标、正文 36rpx、右侧「›」。行距 32rpx，时间列宽 148rpx，避免和时间、图标贴在一起。
 - `pill`：`pending` 待吃、`done` 已吃/已接种、`skip` 没吃/跳过、`accent` 提醒（白字）。
 - `progress`：24rpx 粗、带高光，完成色 `sage`，提醒卡用 `accent`。
 
@@ -191,7 +191,7 @@ Material Symbols **Rounded 实心**，由 `scripts/make-icons.js` 生成 128px P
 
 ### 记一笔 / 护理 / 用药 / 身高体重 / 疫苗 / 家庭 / 导出 / 档案
 
-页面头部右侧是 112rpx 分类深色图标块（白图标）。其余用同一套卡片、chip、输入框、步进器、列表和固定保存条。用药列表里还没吃完的那一顿用提醒卡。身高体重曲线颜色取 `theme.js`：自己的线 `brandStrong`，对照线 `ink2/ink3`。
+页面头部右侧是 112rpx 分类深色图标块（白图标）。其余用同一套卡片、chip、输入框、步进器、列表和固定保存条。用药列表里还没吃完的那一顿用提醒卡。身高体重曲线颜色取 `theme.js`：自己的线 `brandStrong`，对照线 `ink2/ink3`。历史行上面是日期和删除，下面用小胶囊分开写体重、斤、身长、头围。
 
 ## 5. 动效
 

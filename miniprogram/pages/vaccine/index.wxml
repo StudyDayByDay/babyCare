@@ -22,7 +22,7 @@
         <view class="display">疫苗</view>
         <view class="caption mt-1">按接种本上的国家免疫规划（2021 年版）列出，用来核对，不是接种通知。乙脑、甲肝如果本上写的是灭活，用下面自己添加，不要和减毒重复记。</view>
       </view>
-      <view class="avatar lg tone-vaccine"><icon name="vaccine" size="{{44}}" elder="{{elder}}" /></view>
+      <view class="bubble lg solid-vaccine head-icon"><icon name="vaccine-w" size="{{52}}" elder="{{elder}}" /></view>
     </view>
 
     <button

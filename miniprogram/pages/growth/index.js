@@ -170,8 +170,8 @@ Page({
       const font = (elder ? 14 : 12) + 'px sans-serif'
       ctx.font = font
       ctx.lineWidth = 1
-      ctx.strokeStyle = '#EAE0D8'
-      ctx.fillStyle = '#62565C'
+      ctx.strokeStyle = theme.line
+      ctx.fillStyle = theme.ink2
       ctx.textAlign = 'right'
       ctx.textBaseline = 'middle'
       for (let i = 0; i < 3; i += 1) {
@@ -200,12 +200,12 @@ Page({
             else ctx.lineTo(x, y)
           })
           ctx.setLineDash(index === 1 ? [] : [4, 4])
-          ctx.strokeStyle = index === 1 ? '#62565C' : '#6F6368'
+          ctx.strokeStyle = index === 1 ? theme.ink2 : theme.ink3
           ctx.lineWidth = index === 1 ? 1.5 : 1
           ctx.stroke()
           const last = model.refs[model.refs.length - 1]
           ctx.setLineDash([])
-          ctx.fillStyle = '#6F6368'
+          ctx.fillStyle = theme.ink3
           ctx.textAlign = 'left'
           ctx.textBaseline = 'middle'
           ctx.fillText(['P3', 'P50', 'P97'][index], xOf(last.month) + 4, yOf(last.band[index]))
@@ -221,8 +221,8 @@ Page({
           if (i === 0) ctx.moveTo(x, y)
           else ctx.lineTo(x, y)
         })
-        ctx.strokeStyle = '#9F5563'
-        ctx.lineWidth = 2.5
+        ctx.strokeStyle = theme.brandStrong
+        ctx.lineWidth = 3
         ctx.stroke()
         points.forEach((point) => {
           const x = xOf(point.months)
@@ -230,7 +230,7 @@ Page({
           const on = point.day === selectedDay
           ctx.beginPath()
           ctx.arc(x, y, on ? 6 : 4, 0, Math.PI * 2)
-          ctx.fillStyle = '#9F5563'
+          ctx.fillStyle = theme.brandStrong
           ctx.fill()
           if (on) {
             ctx.lineWidth = 2

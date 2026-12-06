@@ -44,41 +44,44 @@
         hover-class="is-pressed"
       >近 30 天</view>
     </view>
-    <view class="caption mb-3">这是合计和趋势，不判断正不正常。点任意一根柱子打开那一天的明细。</view>
 
     <view class="card" wx:if="{{hasData}}">
       <view class="card-head">
-        <view class="card-title">趋势</view>
-        <view class="sub">近 {{span}} 天</view>
+        <view class="card-title">每天平均</view>
+        <view class="sub">{{chartRange}}</view>
       </view>
-      <view class="segmented sm mt-2">
+      <view class="caption mb-3">点一块，下面的图就换成这一项。</view>
+      <view class="metric-grid">
         <view
-          class="segmented-item {{chartMetric === 'feed' ? 'on' : ''}}"
-          data-metric="feed"
+          class="metric-tile c-{{item.tone}} {{chartMetric === item.key ? 'on' : ''}}"
+          wx:for="{{overview}}"
+          wx:key="key"
+          data-metric="{{item.key}}"
           bindtap="onChartMetric"
           hover-class="is-pressed"
-        >喂奶</view>
-        <view
-          class="segmented-item {{chartMetric === 'pee' ? 'on' : ''}}"
-          data-metric="pee"
-          bindtap="onChartMetric"
-          hover-class="is-pressed"
-        >小便</view>
-        <view
-          class="segmented-item {{chartMetric === 'poop' ? 'on' : ''}}"
-          data-metric="poop"
-          bindtap="onChartMetric"
-          hover-class="is-pressed"
-        >大便</view>
-        <view
-          class="segmented-item {{chartMetric === 'sleep' ? 'on' : ''}}"
-          data-metric="sleep"
-          bindtap="onChartMetric"
-          hover-class="is-pressed"
-        >睡眠</view>
+        >
+          <view class="metric-head">
+            <view class="metric-icon">
+              <icon name="{{item.icon}}" size="{{36}}" elder="{{elder}}" />
+            </view>
+            <text class="metric-label">{{item.label}}</text>
+          </view>
+          <view class="metric-line">
+            <text class="metric-value">{{item.avg}}</text>
+            <text class="metric-unit">{{item.unit}}</text>
+          </view>
+          <view class="metric-sub">{{span}} 天共 {{item.total}} {{item.unit}}</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="card c-{{chartTone}}" wx:if="{{hasData}}">
+      <view class="card-head">
+        <view class="card-title">{{chartLabel}} · 每天</view>
+        <view class="sub">单位：{{chartUnit}}</view>
       </view>
       <view class="chart">
-        <view class="chart-row" style="{{span === 30 ? 'height: 160rpx;' : ''}}">
+        <view class="chart-row {{span === 30 ? 'dense' : ''}}">
           <view
             class="chart-col"
             wx:for="{{chart}}"
@@ -88,50 +91,107 @@
           >
             <view class="chart-value" wx:if="{{item.value}}">{{item.value}}</view>
             <view class="chart-track">
+              <view class="chart-avg-line" wx:if="{{chartAvgPercent}}" style="bottom: {{chartAvgPercent}}%;"></view>
               <view class="chart-bar {{item.percent ? '' : 'zero'}} {{item.isToday ? 'today' : ''}}" style="height: {{item.percent}}%;"></view>
             </view>
-            <view class="chart-label {{item.isToday ? 'today' : ''}}">{{item.label}}</view>
+            <view class="chart-label {{item.isToday ? 'today' : ''}}">{{item.isToday && span === 7 ? '今天' : item.label}}</view>
           </view>
         </view>
       </view>
-      <view class="chart-range">{{chartRange}}</view>
+      <view class="chart-range">虚线是每天平均 · 点柱子看那一天</view>
       <view class="chart-summary">
-        <view class="chart-summary-item">
-          <view class="eyebrow">总计</view>
-          <view class="chart-summary-value">{{chartTotal}}</view>
+        <view class="chart-summary-item key">
+          <view class="eyebrow">每天平均</view>
+          <view class="chart-summary-value">{{chartAvg}} {{chartUnit}}</view>
         </view>
         <view class="chart-summary-item">
-          <view class="eyebrow">日均</view>
-          <view class="chart-summary-value">{{chartAvg}}</view>
+          <view class="eyebrow">最多一天</view>
+          <view class="chart-summary-value">{{chartMax}} {{chartUnit}}</view>
         </view>
         <view class="chart-summary-item">
-          <view class="eyebrow">最高</view>
-          <view class="chart-summary-value">{{chartMax}}</view>
-        </view>
-      </view>
-      <view class="detail-block" wx:if="{{milkBottle || milkFormula || breastMin || peeCount || poopCount}}">
-        <view class="detail-row">
-          <text class="detail-label">瓶喂母乳</text>
-          <text class="detail-value">{{milkBottle}} 毫升</text>
-          <text class="detail-sep">·</text>
-          <text class="detail-label">配方奶</text>
-          <text class="detail-value">{{milkFormula}} 毫升</text>
-        </view>
-        <view class="detail-row">
-          <text class="detail-label">亲喂</text>
-          <text class="detail-value">{{breastMin}} 分钟</text>
-        </view>
-        <view class="detail-row">
-          <text class="detail-label">小便</text>
-          <text class="detail-value">{{peeCount}} 次</text>
-          <text class="detail-sep">·</text>
-          <text class="detail-label">大便</text>
-          <text class="detail-value">{{poopCount}} 次</text>
+          <view class="eyebrow">{{span}} 天合计</view>
+          <view class="chart-summary-value">{{chartTotal}} {{chartUnit}}</view>
         </view>
       </view>
     </view>
 
-    <view class="card" wx:else>
+    <view class="card" wx:if="{{hasData && (milkTotal || breastMin || diaperTotal)}}">
+      <view class="card-head">
+        <view class="card-title">分开看</view>
+        <view class="sub">{{span}} 天合计</view>
+      </view>
+
+      <view class="split" wx:if="{{milkTotal || breastMin}}">
+        <view class="split-head">
+          <view class="bubble sm solid-feed">
+            <icon name="feed-w" size="{{36}}" elder="{{elder}}" />
+          </view>
+          <text class="split-title">喂奶</text>
+          <text class="split-total" wx:if="{{milkTotal}}">瓶喂共 {{milkTotal}} 毫升</text>
+        </view>
+        <block wx:if="{{milkTotal}}">
+          <view class="split-bar">
+            <view class="split-seg solid-care" wx:if="{{milkBottlePct}}" style="width: {{milkBottlePct}}%;"></view>
+            <view class="split-seg solid-feed" wx:if="{{milkFormulaPct}}" style="width: {{milkFormulaPct}}%;"></view>
+          </view>
+          <view class="split-legend">
+            <view class="legend-item c-care">
+              <view class="legend-name"><view class="legend-dot"></view>瓶喂母乳<text class="legend-pct">{{milkBottlePct}}%</text></view>
+              <view class="legend-line">
+                <text class="legend-value">{{milkBottle}}</text>
+                <text class="legend-unit">毫升</text>
+              </view>
+            </view>
+            <view class="legend-item c-feed">
+              <view class="legend-name"><view class="legend-dot"></view>配方奶<text class="legend-pct">{{milkFormulaPct}}%</text></view>
+              <view class="legend-line">
+                <text class="legend-value">{{milkFormula}}</text>
+                <text class="legend-unit">毫升</text>
+              </view>
+            </view>
+          </view>
+        </block>
+        <view class="split-extra">
+          <text class="split-extra-label">亲喂时间</text>
+          <view>
+            <text class="split-extra-value">{{breastMin}}</text>
+            <text class="split-extra-unit">分钟</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="split" wx:if="{{diaperTotal}}">
+        <view class="split-head">
+          <view class="bubble sm solid-diaper">
+            <icon name="diaper-w" size="{{36}}" elder="{{elder}}" />
+          </view>
+          <text class="split-title">尿布</text>
+          <text class="split-total">共 {{diaperTotal}} 次</text>
+        </view>
+        <view class="split-bar">
+          <view class="split-seg solid-diaper" wx:if="{{peePct}}" style="width: {{peePct}}%;"></view>
+          <view class="split-seg solid-note" wx:if="{{poopPct}}" style="width: {{poopPct}}%;"></view>
+        </view>
+        <view class="split-legend">
+          <view class="legend-item c-diaper">
+            <view class="legend-name"><view class="legend-dot"></view>小便<text class="legend-pct">{{peePct}}%</text></view>
+              <view class="legend-line">
+                <text class="legend-value">{{peeCount}}</text>
+                <text class="legend-unit">次</text>
+              </view>
+          </view>
+          <view class="legend-item c-note">
+            <view class="legend-name"><view class="legend-dot"></view>大便<text class="legend-pct">{{poopPct}}%</text></view>
+              <view class="legend-line">
+                <text class="legend-value">{{poopCount}}</text>
+                <text class="legend-unit">次</text>
+              </view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view class="card" wx:if="{{!hasData}}">
       <empty
         icon="stats"
         tone="solid"
@@ -146,7 +206,7 @@
     <view class="card" wx:if="{{hasData && markedDays.length}}">
       <view class="card-head">
         <view class="card-title">有记录的天</view>
-        <view class="sub">{{markedDays.length}} 天</view>
+        <view class="pill skip">{{markedDays.length}} 天</view>
       </view>
       <view
         class="list-row"
@@ -156,13 +216,19 @@
         bindtap="openDay"
         hover-class="is-pressed"
       >
-        <view class="list-text">
-          <view class="list-title">{{item.pretty}}</view>
+        <view class="day-row-main">
+          <view class="day-row-title">{{item.pretty}}</view>
+          <view class="mini-stats" wx:if="{{item.minis.length}}">
+            <view class="mini-stat c-{{mini.tone}}" wx:for="{{item.minis}}" wx:for-item="mini" wx:key="key">
+              <view class="legend-dot"></view>{{mini.text}}
+            </view>
+          </view>
         </view>
         <text class="list-chev">›</text>
       </view>
     </view>
 
+    <view class="caption text-center mb-3">这里只做合计和趋势，不判断正不正常。</view>
     <button class="btn btn-secondary btn-block" hover-class="is-pressed" bindtap="goExport">导出给医生看</button>
   </block>
 </view>

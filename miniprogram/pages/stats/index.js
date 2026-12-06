@@ -3,6 +3,29 @@ const api = require('../../services/api.js')
 const { dayKey, addDays, durationText, prettyDay } = require('../../utils/date.js')
 const { openDay } = require('../../utils/nav.js')
 
+const METRICS = [
+  { key: 'feed', label: '喂奶', unit: '次', tone: 'feed', icon: 'feed-w', of: (d) => Number(d.feedCount) || 0 },
+  { key: 'milk', label: '瓶喂奶量', unit: '毫升', tone: 'bath', icon: 'feed-w', of: (d) => (Number(d.bottleBreastMl) || 0) + (Number(d.formulaMl) || 0) },
+  { key: 'pee', label: '小便', unit: '次', tone: 'diaper', icon: 'diaper-w', of: (d) => Number(d.peeCount) || 0 },
+  { key: 'poop', label: '大便', unit: '次', tone: 'note', icon: 'stool-w', of: (d) => Number(d.poopCount) || 0 },
+  { key: 'sleep', label: '睡眠', unit: '小时', tone: 'sleep', icon: 'sleep-w', of: (d) => Number(d.sleepMin) || 0 },
+  { key: 'breast', label: '亲喂', unit: '分钟', tone: 'care', icon: 'baby-w', of: (d) => Number(d.breastMin) || 0 }
+]
+
+function metricOf(key) {
+  return METRICS.find((m) => m.key === key) || METRICS[0]
+}
+
+// 睡眠按分钟存，显示成小时
+function shown(metric, value) {
+  if (metric.key === 'sleep') return Math.round(value / 6) / 10
+  return Math.round(value * 10) / 10
+}
+
+function pct(part, whole) {
+  return whole > 0 ? Math.round(part / whole * 100) : 0
+}
+
 Page({
   behaviors: [pageBehavior],
   data: {
@@ -12,17 +35,27 @@ Page({
     markedDays: [],
     hasData: false,
     chartMetric: 'feed',
+    chartLabel: '喂奶',
+    chartTone: 'feed',
     chart: [],
-    chartAvg: '0 次',
-    chartTotal: '0 次',
-    chartMax: '0 次',
+    chartAvg: '0',
+    chartTotal: '0',
+    chartMax: '0',
     chartUnit: '次',
+    chartAvgPercent: 0,
     chartRange: '',
+    overview: [],
     milkBottle: 0,
     milkFormula: 0,
+    milkTotal: 0,
+    milkBottlePct: 0,
+    milkFormulaPct: 0,
     breastMin: 0,
     peeCount: 0,
-    poopCount: 0
+    poopCount: 0,
+    diaperTotal: 0,
+    peePct: 0,
+    poopPct: 0
   },
   onShow() {
     this.reload()
@@ -68,61 +101,84 @@ Page({
           day.feedCount || day.formulaMl || day.bottleBreastMl || day.breastMin ||
           day.diaperCount || day.poopCount || day.sleepMin || day.medTotal
         )
-        return { day: day.day, pretty: prettyDay(day.day), marked }
+        const minis = []
+        const feed = Number(day.feedCount) || 0
+        const diaper = Number(day.diaperCount) || ((Number(day.peeCount) || 0) + (Number(day.poopCount) || 0))
+        const sleep = Number(day.sleepMin) || 0
+        if (feed) minis.push({ key: 'feed', tone: 'feed', text: '喂奶 ' + feed + ' 次' })
+        if (diaper) minis.push({ key: 'diaper', tone: 'diaper', text: '尿布 ' + diaper + ' 次' })
+        if (sleep) minis.push({ key: 'sleep', tone: 'sleep', text: '睡 ' + (Math.round(sleep / 6) / 10) + ' 小时' })
+        return { day: day.day, pretty: prettyDay(day.day), marked, minis }
       }).reverse()
+      const spanDays = this.rangeDays.length || this.data.span
+      const overview = METRICS.map((metric) => {
+        const total = this.rangeDays.reduce((sum, day) => sum + metric.of(day), 0)
+        return {
+          key: metric.key,
+          label: metric.label,
+          tone: metric.tone,
+          icon: metric.icon,
+          unit: metric.unit,
+          avg: shown(metric, total / spanDays),
+          total: shown(metric, total)
+        }
+      })
+      const milkBottle = Number(totals.bottleBreastMl) || 0
+      const milkFormula = Number(totals.formulaMl) || 0
+      const milkTotal = milkBottle + milkFormula
+      const peeCount = Number(totals.peeCount) || 0
+      const poopCount = Number(totals.poopCount) || 0
+      const diaperTotal = peeCount + poopCount
       this.setData({
         hasData,
+        overview,
         markedDays: days.filter((day) => day.marked),
         chartRange: prettyDay(startDay).slice(0, -3) + ' – ' + prettyDay(endDay).slice(0, -3),
-        milkBottle: Number(totals.bottleBreastMl) || 0,
-        milkFormula: Number(totals.formulaMl) || 0,
+        milkBottle,
+        milkFormula,
+        milkTotal,
+        milkBottlePct: pct(milkBottle, milkTotal),
+        milkFormulaPct: milkTotal ? 100 - pct(milkBottle, milkTotal) : 0,
         breastMin: Number(totals.breastMin) || 0,
-        peeCount: Number(totals.peeCount) || 0,
-        poopCount: Number(totals.poopCount) || 0,
+        peeCount,
+        poopCount,
+        diaperTotal,
+        peePct: pct(peeCount, diaperTotal),
+        poopPct: diaperTotal ? 100 - pct(peeCount, diaperTotal) : 0,
         pageError: ''
       })
       this.buildChart()
     })
   },
   buildChart() {
-    const metric = this.data.chartMetric
+    const metric = metricOf(this.data.chartMetric)
     const days = this.rangeDays || []
-    const valueOf = (day) => {
-      if (metric === 'feed') return Number(day.feedCount) || 0
-      if (metric === 'pee') return Number(day.peeCount) || 0
-      if (metric === 'poop') return Number(day.poopCount) || 0
-      return Number(day.sleepMin) || 0
-    }
-    const raw = days.map(valueOf)
+    const raw = days.map(metric.of)
     const max = Math.max.apply(null, raw.concat([1]))
     const compact = days.length > 7
     const today = dayKey()
     const chart = days.map((day, index) => {
       const value = raw[index]
-      const display = metric === 'sleep'
-        ? String(Math.round(value / 6) / 10)
-        : String(value)
       return {
         day: day.day,
         label: compact ? '' : prettyDay(day.day).slice(-2),
-        value: compact ? '' : display,
-        percent: value > 0 ? Math.max(4, Math.round(value / max * 100)) : 0,
+        value: compact || !value ? '' : String(shown(metric, value)),
+        percent: value > 0 ? Math.max(6, Math.round(value / max * 100)) : 0,
         isToday: day.day === today
       }
     })
     const total = raw.reduce((sum, value) => sum + value, 0)
     const avg = days.length ? total / days.length : 0
     const maxValue = Math.max.apply(null, raw.concat([0]))
-    const unit = metric === 'sleep' ? '小时' : '次'
-    const fmt = (value) => metric === 'sleep'
-      ? (Math.round(value / 6) / 10) + ' 小时'
-      : value + ' 次'
     this.setData({
       chart,
-      chartUnit: unit,
-      chartTotal: fmt(total),
-      chartAvg: fmt(Math.round(avg * 10) / 10),
-      chartMax: fmt(maxValue)
+      chartLabel: metric.label,
+      chartTone: metric.tone,
+      chartUnit: metric.unit,
+      chartTotal: String(shown(metric, total)),
+      chartAvg: String(shown(metric, avg)),
+      chartMax: String(shown(metric, maxValue)),
+      chartAvgPercent: avg > 0 ? Math.round(avg / max * 100) : 0
     })
   },
   onChartMetric(e) {

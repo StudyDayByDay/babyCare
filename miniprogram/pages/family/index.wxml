@@ -22,7 +22,7 @@
         <view class="display">家庭</view>
         <view class="caption mt-1">把邀请码发给家人，大家记同一本账。</view>
       </view>
-      <view class="avatar lg tone-family"><icon name="family" size="{{44}}" elder="{{elder}}" /></view>
+      <view class="bubble lg solid-family head-icon"><icon name="family-w" size="{{52}}" elder="{{elder}}" /></view>
     </view>
 
     <view class="card">

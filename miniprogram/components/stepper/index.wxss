@@ -1,25 +1,32 @@
 .stepper {
   display: flex;
   align-items: center;
-  background: var(--surface-2, #F5EEE8);
-  border: 1rpx solid var(--control-line, #94857C);
+  padding: 8rpx;
+  background: var(--surface, #FFFFFF);
+  border: 3rpx solid var(--line-strong, #E6D0C2);
+  border-bottom-color: var(--control-line, #A08C80);
   border-radius: var(--r-control, 24rpx);
-  overflow: hidden;
 }
 .step-btn {
-  width: 88rpx;
+  width: 96rpx;
   height: 88rpx;
-  line-height: 88rpx;
+  line-height: 82rpx;
   text-align: center;
-  font-size: 40rpx;
-  font-weight: 700;
-  color: var(--ink, #2E2428);
+  font-size: 48rpx;
+  font-weight: 800;
+  color: var(--brand-ink, #A83C1C);
+  background: var(--brand-soft, #FFE9E0);
+  border-radius: 20rpx;
+  box-shadow: 0 6rpx 0 var(--brand-tint, #FFD3C2);
+  margin-bottom: 6rpx;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
 }
 .step-btn.off {
-  opacity: 0.32;
+  opacity: 0.35;
 }
 .step-pressed {
-  background: var(--surface-3, #EDE3DB);
+  transform: translateY(6rpx);
+  box-shadow: 0 0 0 transparent;
 }
 .step-val {
   flex: 1;
@@ -30,63 +37,69 @@
   justify-content: center;
 }
 .step-input {
-  width: 160rpx;
+  width: 180rpx;
   height: 88rpx;
   line-height: 88rpx;
   text-align: center;
-  font-size: 34rpx;
-  font-weight: 700;
-  color: var(--ink, #2E2428);
+  font-size: 44rpx;
+  font-weight: 800;
+  color: var(--ink, #3B2A22);
   font-variant-numeric: tabular-nums;
 }
 .step-unit {
   margin-left: 8rpx;
-  font-size: 26rpx;
-  color: var(--ink-3, #6F6368);
+  font-size: 30rpx;
+  font-weight: 700;
+  color: var(--ink-2, #6B5850);
   flex-shrink: 0;
 }
 .quick-amts {
   display: flex;
   flex-wrap: wrap;
-  margin-top: 12rpx;
+  margin-top: 20rpx;
 }
 .amt {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
   min-height: 88rpx;
-  padding: 0 24rpx;
-  margin: 0 12rpx 12rpx 0;
+  padding: 0 28rpx;
+  margin: 0 16rpx 20rpx 0;
   border-radius: 999rpx;
-  background: var(--surface-2, #F5EEE8);
-  border: 1rpx solid var(--control-line, #94857C);
-  color: var(--ink, #2E2428);
-  font-size: 26rpx;
-  font-weight: 600;
+  background: var(--surface, #FFFFFF);
+  border: 3rpx solid var(--line-strong, #E6D0C2);
+  box-shadow: 0 6rpx 0 var(--line-strong, #E6D0C2);
+  color: var(--ink, #3B2A22);
+  font-size: 30rpx;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
 }
 .amt-pressed {
-  background: var(--brand-soft, #F7E9EC);
+  background: var(--brand-soft, #FFE9E0);
+  transform: translateY(6rpx);
+  box-shadow: 0 0 0 transparent;
 }
 .stepper.elder .step-btn {
-  width: 104rpx;
-  height: 112rpx;
-  line-height: 112rpx;
-  font-size: 48rpx;
+  width: 112rpx;
+  height: 104rpx;
+  line-height: 98rpx;
+  font-size: 56rpx;
 }
 .stepper.elder .step-val {
-  height: 112rpx;
+  height: 104rpx;
 }
 .stepper.elder .step-input {
-  height: 112rpx;
-  line-height: 112rpx;
-  font-size: 40rpx;
+  height: 104rpx;
+  line-height: 104rpx;
+  font-size: 50rpx;
 }
 .stepper.elder .step-unit {
-  font-size: 30rpx;
+  font-size: 34rpx;
 }
 .stepper-wrap.elder .amt {
   min-height: 104rpx;
-  padding: 0 32rpx;
-  font-size: 30rpx;
+  padding: 0 36rpx;
+  font-size: 34rpx;
 }

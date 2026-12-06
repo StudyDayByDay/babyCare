@@ -46,30 +46,43 @@
       </view>
       <view class="board-divider"></view>
 
-      <view class="board-metrics">
-        <view class="board-metric">
-          <view class="board-metric-label">喂奶</view>
+      <view class="eyebrow">今天到现在</view>
+      <view class="board-metrics mt-2">
+        <view class="board-metric c-feed">
+          <view class="board-metric-label">
+            <view class="metric-icon"><icon name="feed-w" size="{{36}}" elder="{{elder}}" /></view>
+            <text>喂奶</text>
+          </view>
           <view class="board-metric-line">
             <text class="board-metric-value num">{{nums.feed}}</text>
             <text class="board-metric-unit">次</text>
           </view>
         </view>
-        <view class="board-metric">
-          <view class="board-metric-label">瓶喂奶量</view>
+        <view class="board-metric c-bath">
+          <view class="board-metric-label">
+            <view class="metric-icon"><icon name="feed-w" size="{{36}}" elder="{{elder}}" /></view>
+            <text>瓶喂奶量</text>
+          </view>
           <view class="board-metric-line">
             <text class="board-metric-value num">{{nums.milk}}</text>
             <text class="board-metric-unit">毫升</text>
           </view>
         </view>
-        <view class="board-metric">
-          <view class="board-metric-label">尿布</view>
+        <view class="board-metric c-diaper">
+          <view class="board-metric-label">
+            <view class="metric-icon"><icon name="diaper-w" size="{{36}}" elder="{{elder}}" /></view>
+            <text>尿布</text>
+          </view>
           <view class="board-metric-line">
             <text class="board-metric-value num">{{nums.diaper}}</text>
             <text class="board-metric-unit">次</text>
           </view>
         </view>
-        <view class="board-metric">
-          <view class="board-metric-label">睡眠</view>
+        <view class="board-metric c-sleep">
+          <view class="board-metric-label">
+            <view class="metric-icon"><icon name="sleep-w" size="{{36}}" elder="{{elder}}" /></view>
+            <text>睡眠</text>
+          </view>
           <view class="board-metric-line">
             <text class="board-metric-value num">{{sleepHours}}</text>
             <text class="board-metric-unit">小时</text>
@@ -115,15 +128,15 @@
       </view>
       <view class="quick-actions">
         <view
-          class="quick-action"
+          class="quick-action c-{{item.tone}}"
           wx:for="{{quick}}"
           wx:key="key"
           data-key="{{item.key}}"
           bindtap="onAction"
           hover-class="is-pressed"
         >
-          <view class="quick-action-icon tone-{{item.tone}}">
-            <icon name="{{item.icon}}" size="{{44}}" elder="{{elder}}" />
+          <view class="quick-action-icon">
+            <icon name="{{item.icon}}-w" size="{{48}}" elder="{{elder}}" />
           </view>
           <view class="quick-action-label">{{item.title}}</view>
         </view>
@@ -143,7 +156,7 @@
             <view class="record-head">
               <text class="record-label">喂养</text>
             </view>
-            <view class="detail-parts">
+            <view class="detail-parts c-feed">
               <view class="part">
                 <text class="part-label">母乳</text>
                 <view class="part-main">
@@ -176,7 +189,7 @@
             <view class="record-head">
               <text class="record-label">尿布</text>
             </view>
-            <view class="detail-parts">
+            <view class="detail-parts c-diaper">
               <view class="part">
                 <text class="part-label">小便</text>
                 <view class="part-main">

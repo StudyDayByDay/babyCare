@@ -48,15 +48,15 @@
       </view>
       <view class="quick-actions">
         <view
-          class="quick-action"
+          class="quick-action c-{{item.tone}}"
           wx:for="{{primaryActions}}"
           wx:key="key"
           data-key="{{item.key}}"
           bindtap="onAction"
           hover-class="is-pressed"
         >
-          <view class="quick-action-icon tone-{{item.tone}}">
-            <icon name="{{item.icon}}" size="{{44}}" elder="{{elder}}" />
+          <view class="quick-action-icon">
+            <icon name="{{item.icon}}-w" size="{{48}}" elder="{{elder}}" />
           </view>
           <view class="quick-action-label">{{item.title}}</view>
         </view>
@@ -76,8 +76,8 @@
             bindtap="onAction"
             hover-class="is-pressed"
           >
-            <view class="tool-icon tone-{{item.tone}}">
-              <icon name="{{item.icon}}" size="{{32}}" elder="{{elder}}" />
+            <view class="tool-icon solid-{{item.tone}}">
+              <icon name="{{item.icon}}-w" size="{{36}}" elder="{{elder}}" />
             </view>
             <view class="tool-label">{{item.title}}</view>
           </view>
@@ -91,56 +91,91 @@
         <view class="link sm" bindtap="goStats" hover-class="is-pressed">统计 ›</view>
       </view>
       <view class="board-metrics">
-        <view class="board-metric">
-          <view class="board-metric-label">喂奶</view>
+        <view class="board-metric c-feed">
+          <view class="board-metric-label">
+            <view class="metric-icon"><icon name="feed-w" size="{{36}}" elder="{{elder}}" /></view>
+            <text>喂奶</text>
+          </view>
           <view class="board-metric-line">
             <text class="board-metric-value num">{{feedCount}}</text>
             <text class="board-metric-unit">次</text>
           </view>
         </view>
-        <view class="board-metric">
-          <view class="board-metric-label">瓶喂奶量</view>
+        <view class="board-metric c-bath">
+          <view class="board-metric-label">
+            <view class="metric-icon"><icon name="feed-w" size="{{36}}" elder="{{elder}}" /></view>
+            <text>瓶喂奶量</text>
+          </view>
           <view class="board-metric-line">
             <text class="board-metric-value num">{{totalMl}}</text>
             <text class="board-metric-unit">毫升</text>
           </view>
         </view>
-        <view class="board-metric">
-          <view class="board-metric-label">尿布</view>
+        <view class="board-metric c-diaper">
+          <view class="board-metric-label">
+            <view class="metric-icon"><icon name="diaper-w" size="{{36}}" elder="{{elder}}" /></view>
+            <text>尿布</text>
+          </view>
           <view class="board-metric-line">
             <text class="board-metric-value num">{{diaperCount}}</text>
             <text class="board-metric-unit">次</text>
           </view>
         </view>
-        <view class="board-metric">
-          <view class="board-metric-label">睡眠</view>
+        <view class="board-metric c-sleep">
+          <view class="board-metric-label">
+            <view class="metric-icon"><icon name="sleep-w" size="{{36}}" elder="{{elder}}" /></view>
+            <text>睡眠</text>
+          </view>
           <view class="board-metric-line">
             <text class="board-metric-value num">{{sleepHours}}</text>
             <text class="board-metric-unit">小时</text>
           </view>
         </view>
       </view>
-      <view class="detail-block" wx:if="{{totalMl || breastMin || diaperCount}}">
-        <view class="detail-row">
-          <text class="detail-label">瓶喂母乳</text>
-          <text class="detail-value">{{bottleBreastMl}} 毫升</text>
-          <text class="detail-sep">·</text>
-          <text class="detail-label">配方奶</text>
-          <text class="detail-value">{{formulaMl}} 毫升</text>
+      <block wx:if="{{totalMl || breastMin || diaperCount}}">
+        <view class="section-title mt-4">喂奶分开看</view>
+        <view class="detail-parts c-feed">
+          <view class="part">
+            <text class="part-label">瓶喂母乳</text>
+            <view class="part-main">
+              <text class="part-num num">{{bottleBreastMl}}</text>
+              <text class="part-unit">毫升</text>
+            </view>
+          </view>
+          <view class="part">
+            <text class="part-label">配方奶</text>
+            <view class="part-main">
+              <text class="part-num num">{{formulaMl}}</text>
+              <text class="part-unit">毫升</text>
+            </view>
+          </view>
+          <view class="part">
+            <text class="part-label">亲喂</text>
+            <view class="part-main">
+              <text class="part-num num">{{breastMin}}</text>
+              <text class="part-unit">分钟</text>
+            </view>
+          </view>
         </view>
-        <view class="detail-row">
-          <text class="detail-label">亲喂</text>
-          <text class="detail-value">{{breastMin}} 分钟</text>
+        <view class="section-title mt-3">尿布分开看</view>
+        <view class="detail-parts c-diaper">
+          <view class="part">
+            <text class="part-label">小便</text>
+            <view class="part-main">
+              <text class="part-num num">{{peeCount}}</text>
+              <text class="part-unit">次</text>
+            </view>
+          </view>
+          <view class="part">
+            <text class="part-label">大便</text>
+            <view class="part-main">
+              <text class="part-num num">{{poopCount}}</text>
+              <text class="part-unit">次</text>
+            </view>
+          </view>
         </view>
-        <view class="detail-row">
-          <text class="detail-label">小便</text>
-          <text class="detail-value">{{peeCount}} 次</text>
-          <text class="detail-sep">·</text>
-          <text class="detail-label">大便</text>
-          <text class="detail-value">{{poopCount}} 次</text>
-        </view>
-      </view>
-      <view class="caption mt-2">其他明细在统计里。</view>
+      </block>
+      <view class="caption mt-3">用药和更多天的趋势在统计里。</view>
     </view>
 
     <view class="card day-flow">

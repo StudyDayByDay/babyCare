@@ -59,7 +59,7 @@
     </view>
 
     <view
-      class="card"
+      class="card {{group.pending ? 'card-accent' : ''}}"
       wx:for="{{doseGroups}}"
       wx:key="time"
       wx:for-item="group"

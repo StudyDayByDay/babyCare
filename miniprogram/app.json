@@ -15,16 +15,16 @@
     "pages/export/index"
   ],
   "window": {
-    "navigationBarBackgroundColor": "#FBF6F1",
+    "navigationBarBackgroundColor": "#FFF7F2",
     "navigationBarTitleText": "宝宝记录",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#FBF6F1",
+    "backgroundColor": "#FFF7F2",
     "backgroundTextStyle": "dark"
   },
   "tabBar": {
     "custom": true,
-    "color": "#6F6368",
-    "selectedColor": "#8C4553",
+    "color": "#7A665D",
+    "selectedColor": "#C94A26",
     "backgroundColor": "#FFFFFF",
     "list": [
       { "pagePath": "pages/today/index", "text": "今天" },

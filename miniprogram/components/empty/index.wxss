@@ -6,40 +6,46 @@
   padding: var(--sp-4, 32rpx) var(--sp-2, 16rpx);
 }
 .empty-icon {
-  width: 88rpx;
-  height: 88rpx;
-  border-radius: 24rpx;
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: 36rpx;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: var(--sp-2, 16rpx);
+  margin-bottom: var(--sp-3, 24rpx);
+  animation: empty-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes empty-pop {
+  0% { opacity: 0; transform: scale(0.6); }
+  100% { opacity: 1; transform: scale(1); }
 }
 .empty.compact {
   padding: var(--sp-3, 24rpx) var(--sp-2, 16rpx);
 }
 .empty.compact .empty-icon {
-  width: 64rpx;
-  height: 64rpx;
-  border-radius: 16rpx;
+  width: 84rpx;
+  height: 84rpx;
+  border-radius: 26rpx;
+  margin-bottom: var(--sp-2, 16rpx);
 }
 .empty-title {
-  font-size: var(--fs-heading, 32rpx);
-  font-weight: 700;
-  color: var(--ink, #2E2428);
+  font-size: var(--fs-heading, 36rpx);
+  font-weight: 800;
+  color: var(--ink, #3B2A22);
 }
 .empty-hint {
   margin-top: var(--sp-1, 8rpx);
-  max-width: 520rpx;
-  font-size: var(--fs-caption, 24rpx);
-  line-height: 1.5;
-  color: var(--ink-3, #6F6368);
+  max-width: 540rpx;
+  font-size: var(--fs-caption, 28rpx);
+  line-height: 1.55;
+  color: var(--ink-2, #6B5850);
 }
 .empty-btn {
-  margin-top: var(--sp-2, 16rpx);
+  margin-top: var(--sp-3, 24rpx);
 }
 .empty.elder .empty-title {
-  font-size: 38rpx;
+  font-size: 42rpx;
 }
 .empty.elder .empty-hint {
-  font-size: 30rpx;
+  font-size: 32rpx;
 }

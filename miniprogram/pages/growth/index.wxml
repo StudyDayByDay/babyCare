@@ -22,7 +22,7 @@
         <view class="display">身高体重</view>
         <view class="caption mt-1">一次量完可以连着记，也能记头围。曲线按月龄连起来，不判断高矮胖瘦。</view>
       </view>
-      <view class="avatar lg tone-growth"><icon name="growth" size="{{44}}" elder="{{elder}}" /></view>
+      <view class="bubble lg solid-growth head-icon"><icon name="growth-w" size="{{52}}" elder="{{elder}}" /></view>
     </view>
 
     <view class="card">

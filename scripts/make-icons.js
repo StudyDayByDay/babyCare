@@ -5,37 +5,39 @@ const { Resvg } = require('/tmp/resvg-tool/node_modules/@resvg/resvg-js')
 
 const OUT = path.join(__dirname, '../miniprogram/images/icons')
 
-const ICONS = [
-  // tab bar: inactive / active
-  ['today', 'calendar_today', '#6F6368'],
-  ['today-on', 'calendar_today', '#B06A75'],
-  ['record', 'edit_note', '#6F6368'],
-  ['record-on', 'edit_note', '#B06A75'],
-  ['stats', 'bar_chart', '#6F6368'],
-  ['stats-on', 'bar_chart', '#B06A75'],
-  ['mine', 'person', '#6F6368'],
-  ['mine-on', 'person', '#B06A75'],
-  // record categories
-  ['feed', 'water_bottle', '#3E6E85'],
-  ['diaper', 'baby_changing_station', '#94652F'],
-  ['sleep', 'bedtime', '#6E5A7E'],
-  ['care', 'clean_hands', '#B05E46'],
-  ['temp', 'thermometer', '#9A4E63'],
-  ['jaundice', 'water_drop', '#A97820'],
-  ['bath', 'bathtub', '#3E7C8A'],
-  ['weight', 'monitor_weight', '#3F5F44'],
-  ['length', 'straighten', '#3F5F44'],
-  ['meal', 'rice_bowl', '#6B743F'],
-  ['mile', 'star', '#A47C22'],
-  ['note', 'sticky_note_2', '#7A6248'],
-  ['med', 'medication', '#8F5F12'],
-  // secondary pages
-  ['growth', 'height', '#3F5F44'],
-  ['vaccine', 'vaccines', '#416D86'],
-  ['family', 'family_restroom', '#7A5C83'],
-  ['export', 'download', '#6B625B'],
-  ['baby', 'child_care', '#8C4553'],
-  ['stool', 'gastroenterology', '#94652F']
+// [文件名, Material Symbols 名, 颜色, 是否实心]
+const TAB = [
+  ['today', 'calendar_today', '#7A665D', false],
+  ['today-on', 'calendar_today', '#C94A26', true],
+  ['record', 'edit_note', '#7A665D', false],
+  ['record-on', 'edit_note', '#C94A26', true],
+  ['stats', 'bar_chart', '#7A665D', false],
+  ['stats-on', 'bar_chart', '#C94A26', true],
+  ['mine', 'person', '#7A665D', false],
+  ['mine-on', 'person', '#C94A26', true]
+]
+
+// 分类图标：彩色版放浅底，白色版（-w）放深色块。颜色与 app.wxss 的 --c-*-deep 一致。
+const CATEGORY = [
+  ['feed', 'water_bottle', '#2F7FC4'],
+  ['diaper', 'baby_changing_station', '#B9770E'],
+  ['sleep', 'bedtime', '#6E5BD8'],
+  ['care', 'clean_hands', '#D04A76'],
+  ['temp', 'thermometer', '#D23F3F'],
+  ['jaundice', 'water_drop', '#A87A12'],
+  ['bath', 'bathtub', '#14868A'],
+  ['weight', 'monitor_weight', '#24914F'],
+  ['length', 'straighten', '#24914F'],
+  ['meal', 'rice_bowl', '#7E8A2E'],
+  ['mile', 'star', '#A87A12'],
+  ['note', 'sticky_note_2', '#8A6A4C'],
+  ['med', 'medication', '#C2650F'],
+  ['growth', 'height', '#24914F'],
+  ['vaccine', 'vaccines', '#4566CC'],
+  ['family', 'family_restroom', '#8C5FA0'],
+  ['export', 'download', '#7A6E66'],
+  ['baby', 'child_care', '#C94A26'],
+  ['stool', 'gastroenterology', '#B9770E']
 ]
 
 function fetchText(url) {
@@ -53,18 +55,31 @@ function fetchText(url) {
   })
 }
 
+function render(raw, color, file) {
+  const svg = raw.replace('<svg ', '<svg fill="' + color + '" ')
+  const png = new Resvg(svg, {
+    fitTo: { mode: 'width', value: 128 },
+    background: 'rgba(0,0,0,0)'
+  }).render().asPng()
+  fs.writeFileSync(path.join(OUT, file + '.png'), png)
+}
+
+function symbolUrl(symbol, filled) {
+  return 'https://fonts.gstatic.com/s/i/short-term/release/materialsymbolsrounded/' +
+    symbol + '/' + (filled ? 'fill1' : 'default') + '/48px.svg'
+}
+
 async function main() {
   fs.mkdirSync(OUT, { recursive: true })
-  for (const [name, symbol, color] of ICONS) {
-    const url = 'https://fonts.gstatic.com/s/i/short-term/release/materialsymbolsoutlined/' + symbol + '/default/48px.svg'
-    const raw = await fetchText(url)
-    const svg = raw.replace('<svg ', '<svg fill="' + color + '" ')
-    const png = new Resvg(svg, {
-      fitTo: { mode: 'width', value: 128 },
-      background: 'rgba(0,0,0,0)'
-    }).render().asPng()
-    fs.writeFileSync(path.join(OUT, name + '.png'), png)
-    console.log(name, symbol)
+  for (const [name, symbol, color, filled] of TAB) {
+    render(await fetchText(symbolUrl(symbol, filled)), color, name)
+    console.log(name)
+  }
+  for (const [name, symbol, color] of CATEGORY) {
+    const raw = await fetchText(symbolUrl(symbol, true))
+    render(raw, color, name)
+    render(raw, '#FFFFFF', name + '-w')
+    console.log(name)
   }
 }
 

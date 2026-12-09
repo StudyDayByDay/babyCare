@@ -13,5 +13,6 @@ App({
     const options = { traceUser: true }
     if (config.envId) options.env = config.envId
     wx.cloud.init(options)
+    if (wx.showShareMenu) wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] })
   }
 })

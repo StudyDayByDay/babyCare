@@ -1,5 +1,14 @@
 const session = require('../services/session.js')
 
+const SHARE_TITLE = '宝宝帮记，一起记宝宝的一天'
+const SHARE_PATH = '/pages/today/index'
+const SHARE_IMAGE = '/images/share-cover.png'
+
+function enableShare() {
+  if (!wx.showShareMenu) return
+  wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] })
+}
+
 module.exports = Behavior({
   data: {
     elder: false,
@@ -9,6 +18,7 @@ module.exports = Behavior({
   },
   pageLifetimes: {
     show() {
+      enableShare()
       if (this._leftPage && !this.data.settled) this.setData({ settled: true })
     },
     hide() {
@@ -43,6 +53,12 @@ module.exports = Behavior({
     },
     fail(err) {
       this.toast(err && err.message ? err.message : '没有完成')
+    },
+    onShareAppMessage() {
+      return { title: SHARE_TITLE, path: SHARE_PATH, imageUrl: SHARE_IMAGE }
+    },
+    onShareTimeline() {
+      return { title: SHARE_TITLE, imageUrl: SHARE_IMAGE }
     }
   }
 })

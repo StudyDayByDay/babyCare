@@ -38,7 +38,10 @@
     <view class="datebar">
       <view class="date-btn" bindtap="shift" data-dir="-1" hover-class="is-pressed" aria-label="前一天">‹</view>
       <picker class="grow" mode="date" value="{{day}}" end="{{today}}" bindchange="onDate">
-        <view class="datebar-main">{{pretty}}<text class="chev">⌄</text></view>
+        <view class="datebar-main">
+          <text class="datebar-text">{{pretty}}</text>
+          <view class="date-chev" aria-hidden="true"></view>
+        </view>
       </picker>
       <view class="date-btn {{isToday ? 'inactive' : ''}}" bindtap="shift" data-dir="1" hover-class="is-pressed" aria-disabled="{{isToday}}" aria-label="后一天">›</view>
     </view>

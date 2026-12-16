@@ -1344,15 +1344,19 @@ view.input.picker-face {
   box-shadow: 0 0 0 transparent;
 }
 .datebar picker {
+  flex: 1;
+  min-width: 0;
   margin: 0 var(--sp-2);
 }
 .datebar-main {
-  flex: 1;
   box-sizing: border-box;
+  width: 100%;
   min-height: var(--control-h);
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
   border-radius: var(--r-control);
   background: var(--surface);
   border: var(--border) solid var(--line-strong);
@@ -1360,6 +1364,20 @@ view.input.picker-face {
   font-size: var(--fs-heading);
   font-weight: 700;
   color: var(--ink);
+}
+.datebar-text {
+  min-width: 0;
+  line-height: 1.25;
+  text-align: center;
+}
+.date-chev {
+  width: 14rpx;
+  height: 14rpx;
+  flex-shrink: 0;
+  margin-top: -6rpx;
+  border-right: 4rpx solid var(--ink-3);
+  border-bottom: 4rpx solid var(--ink-3);
+  transform: rotate(45deg);
 }
 .collapse-head {
   display: flex;
@@ -1869,7 +1887,7 @@ view.input.picker-face {
 .night .head-icon icon, .night .list-main .bubble icon { filter: none; }
 .night .metric-tile, .night .quick-action { --tt: var(--line-strong); }
 .card-head, .row, .growth-hist-top { flex-wrap: wrap; gap: var(--sp-1); }
-.card-head .link, .datebar-main, .age-mark, .quick-action { text-align: center; }
+.card-head .link, .age-mark, .quick-action { text-align: center; }
 .page-head .btn, .link { flex-shrink: 0; }
 .card-head:first-child { margin-top: calc(-1 * var(--sp-2)); }
 .day-actions .card-head { margin-top: 0; }
@@ -1886,7 +1904,6 @@ view.input.picker-face {
 }
 .segmented-item.on { box-shadow: inset 0 -4rpx 0 var(--brand-ink); }
 .segmented-item { padding: 0 var(--sp-1); text-align: center; }
-.datebar-main { padding: 0 var(--sp-1); }
 .date-btn.inactive { opacity: 0.4; box-shadow: none; }
 .full-name .display { font-size: var(--fs-heading); }
 .med-copy { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 var(--sp-2); }

@@ -1,4 +1,4 @@
-<view class="page {{elder ? 'elder' : ''}} {{settled ? 'settled' : ''}}">
+<view class="page {{elder ? 'elder' : ''}} {{night ? 'night' : ''}}">
   <block wx:if="{{loading}}">
     <view class="skeleton-card">
       <view class="skeleton-line w-40"></view>
@@ -25,8 +25,30 @@
       <view class="bubble lg solid-family head-icon"><icon name="family-w" size="{{52}}" elder="{{elder}}" /></view>
     </view>
 
-    <view class="card">
-      <view class="caption">邀请码</view>
+    <view class="card" wx:if="{{canJoin}}">
+      <view class="heading mb-3">加入家人的记录本</view>
+      <text class="label">我是宝宝的</text>
+      <view class="chips">
+        <view wx:for="{{roles}}" wx:key="*this" class="chip {{roleName === item ? 'on' : ''}}" bindtap="selectRole" data-role="{{item}}" hover-class="is-pressed">{{item}}</view>
+      </view>
+      <view class="field mt-3">
+        <text class="label">6 位邀请码</text>
+        <input cursor-spacing="110"
+          class="input {{joinError ? 'is-error' : ''}}"
+          type="number"
+          maxlength="6"
+          value="{{code}}"
+          bindinput="onCode"
+          placeholder="6 位数字"
+          placeholder-class="input-ph"
+        />
+        <text class="field-error" wx:if="{{joinError}}">{{joinError}}</text>
+      </view>
+      <button class="btn btn-primary btn-block" hover-class="is-pressed" bindtap="join">加入家庭</button>
+    </view>
+
+    <view class="card" wx:if="{{!canJoin}}">
+      <view class="caption">邀请家人 · 6 位邀请码</view>
       <view class="code mt-1">{{inviteCode}}</view>
       <view class="caption mt-2">爷爷奶奶用自己的微信打开小程序，输入这 6 位。不要发到大群。</view>
       <button class="btn btn-primary btn-block mt-3" hover-class="is-pressed" bindtap="copy">复制邀请码</button>
@@ -42,7 +64,7 @@
       <view class="section-head">
         <view class="card-title">家人</view>
       </view>
-      <view class="list-row" wx:for="{{members}}" wx:key="_id" style="animation-delay: {{index * 40 + 100}}ms">
+      <view class="list-row" wx:for="{{members}}" wx:key="_id">
         <view class="list-text">
           <view class="list-title">
             {{item.label}}
@@ -59,25 +81,6 @@
           catchtap="remove"
         >移出</button>
       </view>
-    </view>
-
-    <view class="card">
-      <view class="heading mb-3">加入别人的家庭</view>
-      <view class="caption">只有还没建宝宝档案时可以加入。已经有档案的话，把你的邀请码发给对方。</view>
-      <view class="field mt-3">
-        <text class="label">6 位邀请码</text>
-        <input
-          class="input {{joinError ? 'is-error' : ''}}"
-          type="number"
-          maxlength="6"
-          value="{{code}}"
-          bindinput="onCode"
-          placeholder="6 位数字"
-          placeholder-class="input-ph"
-        />
-        <text class="field-error" wx:if="{{joinError}}">{{joinError}}</text>
-      </view>
-      <button class="btn btn-secondary btn-block" hover-class="is-pressed" bindtap="join">加入</button>
     </view>
 
     <view class="danger-zone" wx:if="{{!isOwner}}">

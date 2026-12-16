@@ -113,7 +113,7 @@ Page({
     const otherDay = !this.recordId && !!query.day && query.day !== today
     const clock = start.time
     const anchor = otherDay ? toTs(chosenDay, clock) : now
-    const endParts = splitAt(anchor + 60 * 60 * 1000)
+    const endParts = splitAt(anchor)
     this.setData({
       type,
       title: spec ? spec.formTitle : (TITLES[type] || '记一笔'),
@@ -128,7 +128,7 @@ Page({
       time: clock,
       timePreset: otherDay ? 'custom' : 'now',
       startDay: otherDay ? chosenDay : start.day,
-      startTime: clock,
+      startTime: '',
       endDay: endParts.day,
       endTime: endParts.time,
       hint: type === 'milestone' ? '只是留个纪念，不是发育评估。' : ''
@@ -144,7 +144,7 @@ Page({
       }
       this.babyId = session.baby._id
       const stage = stageOf(session.baby.birthday, this.data.day || dayKey())
-      const patch = { presets: milestones(stage) }
+      const patch = { presets: milestones(stage), nickname: session.baby.nickname }
       if (this.data.type === 'solid' && (stage === 'toddler' || stage === 'preschool')) {
         patch.title = '记用餐'
         patch.foodTexture = this.data.foodTexture || '正餐'
@@ -154,25 +154,17 @@ Page({
         this.loaded = true
         return api.getRecord({ babyId: this.babyId, _id: this.recordId }).then((rec) => this.fill(rec))
       }
-      if (this.copyId && !this.loaded) {
+      if (this.copyId && !this.loaded && this.data.type === 'feed' && !this.recordId) {
         this.loaded = true
         return api.getRecord({ babyId: this.babyId, _id: this.copyId }).then((rec) => {
-          this.fill(rec)
-          const nowParts = splitAt(Date.now())
-          const endParts = splitAt(Date.now() + 60 * 60 * 1000)
-          this.recordId = ''
-          this.setData({
-            recordId: '',
-            day: nowParts.day,
-            time: nowParts.time,
-            timePreset: 'now',
-            dayNote: '按上次的内容，时间是现在',
-            startDay: nowParts.day,
-            startTime: nowParts.time,
-            endDay: endParts.day,
-            endTime: endParts.time
-          })
-        })
+          const p = rec.payload || {}
+          if (rec.type !== 'feed' || (!p.formulaMl && !p.bottleBreastMl)) return
+          this.previous = { formulaMl: p.formulaMl || 0, bottleBreastMl: p.bottleBreastMl || 0 }
+          const label = []
+          if (p.formulaMl) label.push('配方奶 ' + p.formulaMl + ' 毫升')
+          if (p.bottleBreastMl) label.push('瓶喂母乳 ' + p.bottleBreastMl + ' 毫升')
+          this.setData({ previousLabel: label.join('、') })
+        }).catch(() => this.setData({ previousLabel: '' }))
       }
       return null
     }).then(() => {
@@ -188,6 +180,10 @@ Page({
     this.loaded = false
     this.setData({ pageError: '', loading: true })
     this.onShow()
+  },
+  usePrevious() {
+    if (!this.previous) return
+    this.setData(Object.assign({ formError: '' }, this.previous), () => this.updateSummary())
   },
   fill(rec) {
     const p = rec.payload || {}
@@ -262,14 +258,13 @@ Page({
       feedSummary = bits.join(' · ')
     }
     let sleepDuration = ''
-    if (d.type === 'sleep') {
+    if (d.type === 'sleep' && d.startTime) {
       const start = toTs(d.startDay, d.startTime)
-      let end = toTs(d.endDay, d.endTime)
-      if (end <= start) end += 24 * 3600 * 1000
+      const end = toTs(d.endDay, d.endTime)
       const min = Math.round((end - start) / 60000)
       sleepDuration = min > 0 ? durationText(min) : ''
     }
-    this.setData({ feedSummary, sleepDuration })
+    this.setData({ feedSummary, sleepDuration, dayNote: d.type !== 'sleep' && d.day !== dayKey() ? '记在 ' + prettyDay(d.day) : '' })
   },
   onPick(e) {
     const field = e.currentTarget.dataset.field
@@ -360,10 +355,11 @@ Page({
       if (!d.pee && !d.poop) error = '选一下小便或大便'
     } else if (d.type === 'sleep') {
       const start = toTs(d.startDay, d.startTime)
-      let end = toTs(d.endDay, d.endTime)
-      if (end <= start) end += 24 * 3600 * 1000
+      const end = toTs(d.endDay, d.endTime)
       const min = (end - start) / 60000
-      if (min <= 0) error = '结束时间要晚于开始时间'
+      if (!d.startTime) error = '请选一下几点睡着的'
+      else if (min <= 0) error = '睡醒要晚于入睡，跨夜请选对日期'
+      else if (end > Date.now()) error = '睡醒时间不能晚于现在'
       else if (min > 18 * 60) error = '睡这么久？确认一下起止时间'
     } else if (d.type === 'solid') {
       if (!String(d.solidName || '').trim()) error = '写了吃了什么再保存'
@@ -372,6 +368,7 @@ Page({
     } else if (d.type === 'note') {
       if (!String(d.noteText || '').trim()) error = '写下这次想记的内容'
     }
+    if (!error && d.type !== 'sleep' && toTs(d.day, d.time) > Date.now()) error = '记录时间不能晚于现在'
     this.setData({ formError: error })
     if (error) wx.pageScrollTo({ scrollTop: 0, duration: 200 })
     return !error
@@ -409,7 +406,6 @@ Page({
       happenedAt,
       payload: this.payload()
     }).then(() => {
-      this.setData({ saving: false })
       this.ok('已记下')
       this.backAfter(450)
     }).catch((err) => {

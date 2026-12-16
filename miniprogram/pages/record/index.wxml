@@ -1,4 +1,5 @@
-<view class="page tab {{elder ? 'elder' : ''}} {{settled ? 'settled' : ''}}">
+<import src="../day.wxml" />
+<view class="page tab {{elder ? 'elder' : ''}} {{night ? 'night' : ''}}">
   <block wx:if="{{loading}}">
     <view class="skeleton-card">
       <view class="skeleton-line w-40"></view>
@@ -30,191 +31,35 @@
   </view>
 
   <block wx:else>
+    <view class="row mb-2">
+      <text class="heading">{{baby.nickname}} · {{isToday ? '今天' : '历史记录'}}</text>
+      <view wx:if="{{!isToday}}" class="link" bindtap="goToday" hover-class="is-pressed">回到今天</view>
+    </view>
     <view class="datebar">
-      <view class="date-btn" bindtap="shift" data-dir="-1" hover-class="is-pressed">‹</view>
-      <picker class="grow" mode="date" value="{{day}}" bindchange="onDate">
-        <view class="datebar-main">{{pretty}}<text class="chev">›</text></view>
+      <view class="date-btn" bindtap="shift" data-dir="-1" hover-class="is-pressed" aria-label="前一天">‹</view>
+      <picker class="grow" mode="date" value="{{day}}" end="{{today}}" bindchange="onDate">
+        <view class="datebar-main">{{pretty}}<text class="chev">⌄</text></view>
       </picker>
-      <view class="date-btn" bindtap="shift" data-dir="1" hover-class="is-pressed">›</view>
+      <view class="date-btn {{isToday ? 'inactive' : ''}}" bindtap="shift" data-dir="1" hover-class="is-pressed" aria-disabled="{{isToday}}" aria-label="后一天">›</view>
     </view>
-    <view class="text-center" wx:if="{{!isToday}}">
-      <view class="link sm" bindtap="goToday" hover-class="is-pressed">回到今天</view>
-    </view>
-
+    <view class="form-alert" wx:if="{{syncError}}" bindtap="retry">{{syncError}}，点此重试</view>
+    <template is="medication" data="{{medHint, medName, elder}}" />
     <view class="day-stack {{isToday ? '' : 'history'}}">
-    <view class="card day-actions">
-      <view class="card-head">
-        <view class="card-title">记一笔</view>
-      </view>
-      <view class="quick-actions">
-        <view
-          class="quick-action c-{{item.tone}}"
-          wx:for="{{primaryActions}}"
-          wx:key="key"
-          data-key="{{item.key}}"
-          bindtap="onAction"
-          hover-class="is-pressed"
-        >
-          <view class="quick-action-icon">
-            <icon name="{{item.icon}}-w" size="{{48}}" elder="{{elder}}" />
-          </view>
-          <view class="quick-action-label">{{item.title}}</view>
-        </view>
-      </view>
-
-      <block wx:if="{{extraActions.length}}">
-        <view class="collapse-head {{showMore ? 'open' : ''}}" bindtap="toggleMore" hover-class="is-pressed">
-          {{showMore ? '收起' : '更多记录项'}}
-          <text class="chev">›</text>
+      <view class="day-actions">
+        <view class="card-title">{{isToday ? '记一笔' : '补记到 ' + pretty}}</view>
+        <template is="actions" data="{{quick, elder}}" />
+        <view wx:if="{{extraActions.length}}" class="collapse-head {{showMore ? 'open' : ''}}" bindtap="toggleMore" hover-class="is-pressed">
+          {{showMore ? '收起' : '更多记录项'}}<text class="chev">›</text>
         </view>
         <view wx:if="{{showMore}}" class="tool-grid">
-          <view
-            class="tool-tile"
-            wx:for="{{extraActions}}"
-            wx:key="key"
-            data-key="{{item.key}}"
-            bindtap="onAction"
-            hover-class="is-pressed"
-          >
-            <view class="tool-icon solid-{{item.tone}}">
-              <icon name="{{item.icon}}-w" size="{{36}}" elder="{{elder}}" />
-            </view>
+          <view class="tool-tile" wx:for="{{extraActions}}" wx:key="key" data-key="{{item.key}}" bindtap="onAction" hover-class="is-pressed">
+            <view class="tool-icon solid-{{item.tone}}"><icon name="{{item.icon}}-w" size="{{36}}" elder="{{elder}}" /></view>
             <view class="tool-label">{{item.title}}</view>
           </view>
         </view>
-      </block>
-    </view>
-
-    <view class="card day-summary">
-      <view class="card-head">
-        <view class="card-title">这一天</view>
-        <view class="link sm" bindtap="goStats" hover-class="is-pressed">统计 ›</view>
       </view>
-      <view class="board-metrics">
-        <view class="board-metric c-feed">
-          <view class="board-metric-label">
-            <view class="metric-icon"><icon name="feed-w" size="{{36}}" elder="{{elder}}" /></view>
-            <text>喂奶</text>
-          </view>
-          <view class="board-metric-line">
-            <text class="board-metric-value num">{{feedCount}}</text>
-            <text class="board-metric-unit">次</text>
-          </view>
-        </view>
-        <view class="board-metric c-bath">
-          <view class="board-metric-label">
-            <view class="metric-icon"><icon name="feed-w" size="{{36}}" elder="{{elder}}" /></view>
-            <text>瓶喂奶量</text>
-          </view>
-          <view class="board-metric-line">
-            <text class="board-metric-value num">{{totalMl}}</text>
-            <text class="board-metric-unit">毫升</text>
-          </view>
-        </view>
-        <view class="board-metric c-diaper">
-          <view class="board-metric-label">
-            <view class="metric-icon"><icon name="diaper-w" size="{{36}}" elder="{{elder}}" /></view>
-            <text>尿布</text>
-          </view>
-          <view class="board-metric-line">
-            <text class="board-metric-value num">{{diaperCount}}</text>
-            <text class="board-metric-unit">次</text>
-          </view>
-        </view>
-        <view class="board-metric c-sleep">
-          <view class="board-metric-label">
-            <view class="metric-icon"><icon name="sleep-w" size="{{36}}" elder="{{elder}}" /></view>
-            <text>睡眠</text>
-          </view>
-          <view class="board-metric-line">
-            <text class="board-metric-value num">{{sleepHours}}</text>
-            <text class="board-metric-unit">小时</text>
-          </view>
-        </view>
-      </view>
-      <block wx:if="{{totalMl || breastMin || diaperCount}}">
-        <view class="section-title mt-4">喂奶分开看</view>
-        <view class="detail-parts c-feed">
-          <view class="part">
-            <text class="part-label">瓶喂母乳</text>
-            <view class="part-main">
-              <text class="part-num num">{{bottleBreastMl}}</text>
-              <text class="part-unit">毫升</text>
-            </view>
-          </view>
-          <view class="part">
-            <text class="part-label">配方奶</text>
-            <view class="part-main">
-              <text class="part-num num">{{formulaMl}}</text>
-              <text class="part-unit">毫升</text>
-            </view>
-          </view>
-          <view class="part">
-            <text class="part-label">亲喂</text>
-            <view class="part-main">
-              <text class="part-num num">{{breastMin}}</text>
-              <text class="part-unit">分钟</text>
-            </view>
-          </view>
-        </view>
-        <view class="section-title mt-3">尿布分开看</view>
-        <view class="detail-parts c-diaper">
-          <view class="part">
-            <text class="part-label">小便</text>
-            <view class="part-main">
-              <text class="part-num num">{{peeCount}}</text>
-              <text class="part-unit">次</text>
-            </view>
-          </view>
-          <view class="part">
-            <text class="part-label">大便</text>
-            <view class="part-main">
-              <text class="part-num num">{{poopCount}}</text>
-              <text class="part-unit">次</text>
-            </view>
-          </view>
-        </view>
-      </block>
-      <view class="caption mt-3">用药和更多天的趋势在统计里。</view>
-    </view>
-
-    <view class="card day-flow">
-      <view class="card-head">
-        <view class="card-title">流水</view>
-        <view class="pill skip" wx:if="{{ledger.length}}">{{ledger.length}} 条</view>
-      </view>
-      <view class="caption">点一条可以修改。用药会打开这一天的用药页。</view>
-      <empty
-        wx:if="{{!ledger.length}}"
-        compact
-        icon="record"
-        tone="note"
-        title="这一天还没有记录"
-        hint="点上面的按钮记一笔。"
-        elder="{{elder}}"
-      />
-      <view
-        class="timeline-row"
-        wx:for="{{ledger}}"
-        wx:key="key"
-        data-kind="{{item.kind}}"
-        data-id="{{item.id}}"
-        data-type="{{item.type}}"
-        bindtap="openLine"
-        hover-class="is-pressed"
-        style="animation-delay: {{index * 40 + 220}}ms"
-      >
-        <view class="timeline-clock">{{item.timeText}}</view>
-        <view class="bubble sm tone-{{item.tone}}">
-          <icon name="{{item.icon}}" size="{{40}}" elder="{{elder}}" />
-        </view>
-        <view class="timeline-body">
-          <view class="timeline-title">{{item.text}}</view>
-          <view class="timeline-meta" wx:if="{{item.memberName}}">{{item.memberName}}</view>
-        </view>
-        <text class="timeline-chev">›</text>
-      </view>
-    </view>
+      <template is="ledger" data="{{ledger, elder, dailyText, isToday, home: false}}" />
+      <template is="summary" data="{{totals, isToday}}" />
     </view>
   </block>
 </view>

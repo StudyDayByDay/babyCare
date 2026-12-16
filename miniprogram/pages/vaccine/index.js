@@ -55,13 +55,13 @@ Page({
     const pending = []
     const doneList = []
     list.forEach((item) => {
-      const duePretty = item.dueDay ? prettyDay(item.dueDay) : ''
-      const donePretty = item.doneDay ? prettyDay(item.doneDay) : ''
+      const label = (day) => day ? (day.slice(0, 4) === today.slice(0, 4) ? '' : day.slice(0, 4) + '年') + prettyDay(day) : ''
+      const duePretty = label(item.dueDay)
+      const donePretty = label(item.doneDay)
       if (item.status === 'pending') {
         pending.push(Object.assign({
           duePretty,
-          overdue: item.dueDay <= today,
-          dueText: item.dueDay <= today ? '到时间了，核对接种本' : '还没到时间'
+          overdue: item.dueDay <= today
         }, item))
       } else {
         doneList.push(Object.assign({ duePretty, donePretty }, item))
@@ -81,20 +81,6 @@ Page({
       this.setData({ syncing: false })
       this.fail(err)
     })
-  },
-  done(e) {
-    if (this.busy) return
-    this.busy = true
-    api.saveVaccine({ babyId: this.babyId, _id: e.currentTarget.dataset.id, status: 'done', doneDay: dayKey() })
-      .then(() => this.load())
-      .then(() => {
-        this.busy = false
-        this.ok('已记下')
-      })
-      .catch((err) => {
-        this.busy = false
-        this.fail(err)
-      })
   },
   skip(e) {
     if (this.busy) return
@@ -160,7 +146,7 @@ Page({
       editingId: d.id,
       editName: d.name || '',
       editStatus: status,
-      editDay: status === 'done' ? (d.done || d.due || this.today) : (d.due || this.today),
+      editDay: status === 'done' ? (d.done || this.today) : (d.due || this.today),
       editError: ''
     })
   },
@@ -184,6 +170,10 @@ Page({
       return
     }
     const status = this.data.editStatus
+    if (status === 'done' && this.data.editDay > dayKey()) {
+      this.setData({ editError: '实际接种日期不能晚于今天' })
+      return
+    }
     const payload = {
       babyId: this.babyId,
       _id: e.currentTarget.dataset.id,

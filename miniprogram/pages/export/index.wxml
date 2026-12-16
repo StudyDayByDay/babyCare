@@ -1,4 +1,4 @@
-<view class="page form {{elder ? 'elder' : ''}} {{settled ? 'settled' : ''}}">
+<view class="page form {{elder ? 'elder' : ''}} {{night ? 'night' : ''}}">
   <block wx:if="{{loading}}">
     <view class="skeleton-card">
       <view class="skeleton-line w-40"></view>
@@ -19,8 +19,8 @@
   <block wx:else>
     <view class="page-head">
       <view class="page-head-main">
-        <view class="display">导出</view>
-        <view class="caption mt-1">生成表格后，用微信打开或发到电脑再打印。小程序里没有直接连接打印机的按钮。</view>
+        <view class="display">导出{{header.nickname}}的记录</view>
+        <view class="caption mt-1">复制文字可发给家人。表格还包含全部成长和疫苗记录，转发前请核对。</view>
       </view>
       <view class="bubble lg solid-export head-icon"><icon name="export-w" size="{{52}}" elder="{{elder}}" /></view>
     </view>
@@ -40,6 +40,7 @@
       >近 30 天</view>
     </view>
 
+    <view class="sub mb-3">{{header.startLabel}} 至 {{header.endLabel}}</view>
     <view class="card" wx:if="{{hasData}}">
       <view class="section-head">
         <view class="card-title">这段时间</view>
@@ -74,7 +75,7 @@
 
     <view class="card">
       <view class="section-head">
-        <view class="card-title">每天</view>
+        <view class="card-title">有记录的日子</view>
         <view class="sub" wx:if="{{days.length}}">{{days.length}} 天</view>
       </view>
       <empty
@@ -82,12 +83,12 @@
         icon="export"
         tone="export"
         title="这段时间还没有记录"
-        hint="先记几天，再回来导出。"
+        hint="仍可生成表格，查看成长和疫苗记录。"
         action-text="去记录"
         elder="{{elder}}"
         bind:action="goRecord"
       />
-      <view class="list-row" wx:for="{{days}}" wx:key="day" style="animation-delay: {{index * 20 + 160}}ms">
+      <view class="list-row" wx:for="{{days}}" wx:key="day">
         <view class="list-text">
           <view class="list-title">{{item.pretty}}</view>
           <view class="list-sub">喂养 {{item.feedCount}} 次 · 瓶喂母乳 {{item.bottleBreastMl}} 毫升 · 配方 {{item.formulaMl}} 毫升</view>
@@ -104,7 +105,7 @@
         class="btn btn-primary"
         hover-class="is-pressed"
         loading="{{saving}}"
-        disabled="{{saving || !hasData}}"
+        disabled="{{saving}}"
         bindtap="makeFile"
       >生成表格</button>
     </view>

@@ -6,7 +6,9 @@ function call(action, data) {
       success(res) {
         const result = res.result
         if (!result || result.ok !== true) {
-          reject(new Error((result && result.message) || '没有完成'))
+          const err = new Error((result && result.message) || '没有完成')
+          err.code = result && result.code
+          reject(err)
           return
         }
         resolve(result.data)
@@ -18,7 +20,7 @@ function call(action, data) {
         } else if (msg.indexOf('Environment not found') >= 0 || msg.indexOf('-601034') >= 0) {
           reject(new Error('云环境还没准备好。请在开发者工具开通云开发，并上传云函数'))
         } else if (msg.indexOf('timeout') >= 0 || msg.indexOf('TIME_LIMIT') >= 0 || msg.indexOf('-504003') >= 0) {
-          reject(new Error('保存太久了，请再试一次'))
+          reject(new Error('连接超时，请先刷新核对记录'))
         } else {
           reject(new Error('云服务没有连上'))
         }

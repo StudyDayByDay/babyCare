@@ -18,6 +18,26 @@ function emptySheet() {
   }
 }
 
+// 只合并自己动过的项目。家人同时改了同一个值时，交给用户逐项核对。
+function mergeCare(base, draft, fresh, conflicts, path = '') {
+  const result = {}
+  const labels = { mood: '精神状态', weather: '天气', note: '备注', jaundice: '黄疸', umbilical: '脐带', tummyMin: '俯卧分钟' }
+  Object.keys(fresh).forEach((key) => {
+    const before = base[key]
+    const mine = draft[key]
+    const theirs = fresh[key]
+    if (typeof theirs === 'object') {
+      result[key] = mergeCare(before || {}, mine || {}, theirs, conflicts, path + key + '.')
+    } else {
+      result[key] = mine === before ? theirs : mine
+      if (before !== theirs && mine !== before && mine !== theirs) {
+        conflicts.push({ path: path + key, label: labels[key] || key, theirs })
+      }
+    }
+  })
+  return result
+}
+
 Page({
   behaviors: [pageBehavior],
   data: Object.assign({
@@ -54,7 +74,7 @@ Page({
     this.setData({ day, pretty: prettyDay(day) })
   },
   onShow() {
-    this.reload()
+    if (!this.data.dirty && !this.data.saving) this.reload()
   },
   onUnload() {
     if (this.alertOn && wx.disableAlertBeforeUnload) {
@@ -83,18 +103,16 @@ Page({
       this.setData({ loading: false, pageError: err.message || '云服务没有连上' })
     })
   },
-  load() {
+  load(reconcile = false) {
     const day = this.data.day
     const stage = stageOf(this.baby.birthday, day)
     const dayNo = dayNumber(this.baby.birthday, day)
     return api.getDay({ babyId: this.baby._id, day }).then((data) => {
+      if (day !== this.data.day || (this.data.dirty && !reconcile)) return
       const sheet = data.daily || emptySheet()
       const custom = Object.assign({}, (sheet.supplements && sheet.supplements.custom) || {})
-      this.setData({
-        showEdu: showEarlyEdu(stage),
-        showTummy: stage === 'newborn' || stage === 'infant',
-        showNewborn: showNewbornCare(dayNo),
-        customNames: this.baby.customSupplements || [],
+      ;(this.baby.customSupplements || []).forEach((key) => { custom[key] = !!custom[key] })
+      const fresh = {
         mood: sheet.mood || '',
         weather: sheet.weather || '',
         note: sheet.note || '',
@@ -108,7 +126,23 @@ Page({
         jaundice: sheet.jaundice || '',
         umbilical: sheet.umbilical || '',
         tummyMin: sheet.tummyMin || 0
-      })
+      }
+      const conflicts = []
+      const next = reconcile ? mergeCare(this.base, this.data, fresh, conflicts) : fresh
+      this.sheetId = sheet._id || ''
+      this.expectedUpdatedAt = sheet.updatedAt || 0
+      this.base = JSON.parse(JSON.stringify(fresh))
+      this.setData(Object.assign({
+        showEdu: showEarlyEdu(stage),
+        showTummy: stage === 'newborn' || stage === 'infant',
+        showNewborn: showNewbornCare(dayNo),
+        customNames: this.baby.customSupplements || [],
+        nickname: this.baby.nickname,
+        review: reconcile,
+        conflicts,
+        showMore: reconcile || this.data.showMore
+      }, next))
+      if (reconcile) wx.pageScrollTo({ scrollTop: 0, duration: 0 })
     })
   },
   toggleMore() {
@@ -132,11 +166,13 @@ Page({
     this.setData({ dirty: false })
   },
   onDay(e) {
+    if (this.data.saving) return
     const day = e.detail.value
     const apply = () => {
       this.setData({ day, pretty: prettyDay(day) })
       this.clearDirty()
-      this.load().catch((err) => this.fail(err))
+      this.setData({ loading: true })
+      this.reload()
     }
     if (!this.data.dirty) {
       apply()
@@ -208,6 +244,8 @@ Page({
     this.setData({ saving: true })
     api.saveDaily({
       babyId: this.baby._id,
+      sheetId: this.sheetId,
+      expectedUpdatedAt: this.expectedUpdatedAt,
       day: this.data.day,
       sheet: {
         mood: this.data.mood,
@@ -222,10 +260,12 @@ Page({
       }
     }).then(() => {
       this.clearDirty()
-      this.setData({ saving: false })
       this.ok('已保存')
       this.backAfter(450)
     }).catch((err) => {
+      if (err.code === 'DAILY_CONFLICT') {
+        return this.load(true).catch((error) => this.fail(error)).finally(() => this.setData({ saving: false }))
+      }
       this.setData({ saving: false })
       this.fail(err)
     })

@@ -1,7 +1,7 @@
 const pageBehavior = require('../../behaviors/page.js')
 const api = require('../../services/api.js')
 const { requestMedSubscribe, templateReady } = require('../../services/subscribe.js')
-const { dayKey, prettyDay, diffDays } = require('../../utils/date.js')
+const { dayKey, prettyDay, timeKey, diffDays } = require('../../utils/date.js')
 const { groupDoses } = require('../../utils/view.js')
 const theme = require('../../utils/theme.js')
 
@@ -14,7 +14,7 @@ const SHEET_TAKEN = [
   { key: 'amount', label: '数量不对，改数量' }
 ]
 const SHEET_SKIPPED = [
-  { key: 'taken', label: '改成吃了', hint: '按现在的时间记' },
+  { key: 'taken', label: '改成吃了', hint: '按计划时间补记' },
   { key: 'amount', label: '改数量再记已吃' }
 ]
 
@@ -56,7 +56,7 @@ Page({
     theme
   },
   onLoad(query) {
-    this.viewDay = query.day || ''
+    this.viewDay = query.day === dayKey() ? '' : query.day
   },
   onShow() {
     this.reload()
@@ -75,10 +75,10 @@ Page({
       }
       this.babyId = session.baby._id
       const day = this.viewDay || dayKey()
-      this.viewDay = day
       const today = dayKey()
       this.setData({
         needBaby: false,
+        nickname: session.baby.nickname,
         viewDay: day,
         isToday: day === today,
         dayPretty: prettyDay(day)
@@ -97,7 +97,10 @@ Page({
           items: group.items.map((item) => {
             total += 1
             if (item.status === 'taken') taken += 1
+            const when = item.takenAt ? (dayKey(item.takenAt) === item.day ? '' : prettyDay(dayKey(item.takenAt)) + ' ') + timeKey(item.takenAt) : ''
+            const amount = item.actualAmount == null ? item.planDoseText : item.actualAmount + ' ' + item.doseUnit
             return Object.assign({
+              actual: item.status === 'taken' ? [when, '已吃 ' + amount].filter(Boolean).join(' · ') : '',
               statusClass: item.status === 'taken' ? 'done' : (item.status === 'skipped' ? 'skip' : 'pending')
             }, item)
           })
@@ -115,6 +118,7 @@ Page({
             }, med)
           }),
           editId: '',
+          'sheet.show': false,
           pageError: ''
         })
       })
@@ -144,19 +148,26 @@ Page({
   },
   markTakenById(id, when) {
     if (!id || this.busy) return
+    this.saveDose(this.findDose(id), { status: 'taken', when })
+  },
+  async saveDose(dose, change) {
+    if (!dose || this.busy) return
     this.busy = true
-    api.markDose({
-      babyId: this.babyId,
-      _id: id,
-      status: 'taken',
-      when: when || 'now'
-    }).then(() => this.reload()).then(() => {
+    try {
+      await api.markDose(Object.assign({
+        babyId: this.babyId, _id: dose._id,
+        expectedStatus: dose.status, expectedVersion: dose.version
+      }, change))
+      await this.reload()
+      if (!this.data.pageError) this.ok('已记下')
+    } catch (err) {
+      if (err.code === 'CONFLICT') {
+        await this.reload()
+        wx.showModal({ title: '这顿记录有变化', content: '你的操作没有覆盖家人的记录，请核对最新清单。', showCancel: false })
+      } else this.fail(err)
+    } finally {
       this.busy = false
-      this.ok('已记下')
-    }).catch((err) => {
-      this.busy = false
-      this.fail(err)
-    })
+    }
   },
   openSheet(e) {
     const id = e.currentTarget.dataset.id
@@ -165,7 +176,7 @@ Page({
       ? SHEET_PENDING
       : (status === 'taken' ? SHEET_TAKEN : SHEET_SKIPPED)
     this.setData({
-      sheet: { show: true, title: '这一顿', items },
+      sheet: { show: true, title: this.findDose(id).name, items },
       sheetDoseId: id,
       editId: ''
     })
@@ -179,30 +190,21 @@ Page({
     this.setData({ 'sheet.show': false })
     if (!id) return
     if (key === 'plan') this.markTakenById(id, 'plan')
-    else if (key === 'taken') this.markTakenById(id, 'now')
+    else if (key === 'taken') this.markTakenById(id, 'plan')
     else if (key === 'skip') this.skipDose(id)
     else if (key === 'amount') this.startEditById(id)
   },
   skipDose(id) {
     if (this.busy) return
+    const dose = this.findDose(id)
+    if (!dose) return
     wx.showModal({
       title: '记成没吃？',
-      content: '今天这顿会算作未吃，之后仍可以改回来。',
+      content: this.data.dayPretty + ' ' + dose.slotTime + ' 的' + dose.name + '将记为没吃。',
       confirmColor: theme.danger,
       success: (res) => {
         if (!res.confirm) return
-        this.busy = true
-        api.markDose({
-          babyId: this.babyId,
-          _id: id,
-          status: 'skipped'
-        }).then(() => this.reload()).then(() => {
-          this.busy = false
-          this.ok('已记下')
-        }).catch((err) => {
-          this.busy = false
-          this.fail(err)
-        })
+        this.saveDose(dose, { status: 'skipped' })
       }
     })
   },
@@ -210,7 +212,7 @@ Page({
     const dose = this.findDose(id)
     this.setData({
       editId: id,
-      editAmount: dose ? Number(dose.doseAmount) || 0 : 0
+      editAmount: dose ? Number(dose.actualAmount || dose.doseAmount) : 0
     })
   },
   onEditAmount(e) {
@@ -226,20 +228,8 @@ Page({
       this.toast('数量要大于 0')
       return
     }
-    this.busy = true
-    api.markDose({
-      babyId: this.babyId,
-      _id: this.data.editId,
-      status: 'taken',
-      when: 'now',
-      actualAmount: amount
-    }).then(() => this.reload()).then(() => {
-      this.busy = false
-      this.setData({ editId: '' })
-      this.ok('已记下')
-    }).catch((err) => {
-      this.busy = false
-      this.fail(err)
+    this.saveDose(this.findDose(this.data.editId), {
+      status: 'taken', when: this.data.isToday ? 'now' : 'plan', actualAmount: amount
     })
   },
   takeNow(e) {
@@ -264,7 +254,7 @@ Page({
     wx.navigateTo({ url: '/pages/med-edit/index' + (day ? '?day=' + day : '') })
   },
   goToday() {
-    this.viewDay = dayKey()
+    this.viewDay = ''
     this.setData({ loading: true })
     this.reload()
   },

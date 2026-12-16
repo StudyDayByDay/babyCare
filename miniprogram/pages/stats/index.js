@@ -1,6 +1,6 @@
 const pageBehavior = require('../../behaviors/page.js')
-const api = require('../../services/api.js')
-const { dayKey, addDays, durationText, prettyDay } = require('../../utils/date.js')
+const { dayKey, durationText } = require('../../utils/date.js')
+const { fetchRange } = require('./range.js')
 const { openDay } = require('../../utils/nav.js')
 
 const METRICS = [
@@ -68,38 +68,42 @@ Page({
     this.reload()
   },
   reload() {
+    const version = this.version = (this.version || 0) + 1
     if (!this.loaded) this.setData({ loading: true })
     return this.prepare().then((session) => {
+      if (version !== this.version) return
       this.syncTab(2, !!(session.member && session.member.elderMode))
       if (!session.baby) {
         this.loaded = true
         this.setData({ needBaby: true, loading: false, pageError: '' })
         return null
       }
+      if (!this.baby || this.baby._id !== session.baby._id) this.setData({ loading: true })
       this.baby = session.baby
-      return this.load()
+      return this.load(version)
     }).then(() => {
+      if (version !== this.version) return
       this.loaded = true
       this.setData({ loading: false })
     }).catch((err) => {
+      if (version !== this.version) return
       this.loaded = true
       this.setData({ loading: false, pageError: err.message || '云服务没有连上' })
     })
   },
-  load() {
-    const endDay = dayKey()
-    const startDay = addDays(endDay, -(this.data.span - 1))
-    return api.getRange({ babyId: this.baby._id, startDay, endDay }).then((range) => {
+  load(version) {
+    return fetchRange(this.baby, this.data.span).then(({ range, days: labeled, header, query }) => {
+      if (version !== this.version) return
       const totals = range.totals || {}
       const hasData = !!(
         totals.feedCount || totals.formulaMl || totals.bottleBreastMl || totals.breastMin ||
-        totals.diaperCount || totals.peeCount || totals.poopCount || totals.sleepMin || totals.medTotal
+        totals.diaperCount || totals.peeCount || totals.poopCount || totals.sleepMin || totals.medTotal || labeled.some((day) => day.recordCount)
       )
-      this.rangeDays = range.days || []
+      this.rangeDays = labeled
       const days = this.rangeDays.map((day) => {
         const marked = !!(
           day.feedCount || day.formulaMl || day.bottleBreastMl || day.breastMin ||
-          day.diaperCount || day.poopCount || day.sleepMin || day.medTotal
+          day.diaperCount || day.poopCount || day.sleepMin || day.medTotal || day.recordCount
         )
         const minis = []
         const feed = Number(day.feedCount) || 0
@@ -107,8 +111,9 @@ Page({
         const sleep = Number(day.sleepMin) || 0
         if (feed) minis.push({ key: 'feed', tone: 'feed', text: '喂奶 ' + feed + ' 次' })
         if (diaper) minis.push({ key: 'diaper', tone: 'diaper', text: '尿布 ' + diaper + ' 次' })
-        if (sleep) minis.push({ key: 'sleep', tone: 'sleep', text: '睡 ' + (Math.round(sleep / 6) / 10) + ' 小时' })
-        return { day: day.day, pretty: prettyDay(day.day), marked, minis }
+        if (sleep) minis.push({ key: 'sleep', tone: 'sleep', text: '睡 ' + durationText(sleep) })
+        if (day.medTotal) minis.push({ key: 'med', tone: 'med', text: '用药已吃 ' + day.medTaken + '/' + day.medTotal })
+        return { day: day.day, pretty: day.pretty, marked, minis }
       }).reverse()
       const spanDays = this.rangeDays.length || this.data.span
       const overview = METRICS.map((metric) => {
@@ -133,7 +138,8 @@ Page({
         hasData,
         overview,
         markedDays: days.filter((day) => day.marked),
-        chartRange: prettyDay(startDay).slice(0, -3) + ' – ' + prettyDay(endDay).slice(0, -3),
+        header, query, needBaby: false,
+        chartRange: header.startLabel.split(' ')[0] + ' – ' + header.endLabel.split(' ')[0],
         milkBottle,
         milkFormula,
         milkTotal,
@@ -161,8 +167,8 @@ Page({
       const value = raw[index]
       return {
         day: day.day,
-        label: compact ? '' : prettyDay(day.day).slice(-2),
-        value: compact || !value ? '' : String(shown(metric, value)),
+        label: compact ? '' : day.day.slice(-2) + '日',
+        value: compact || !value || String(shown(metric, value)).length > 3 ? '' : String(shown(metric, value)),
         percent: value > 0 ? Math.max(6, Math.round(value / max * 100)) : 0,
         isToday: day.day === today
       }
@@ -189,18 +195,17 @@ Page({
   onSpan(e) {
     const span = Number(e.currentTarget.dataset.span)
     if (span === this.data.span) return
-    this.setData({ span })
-    this.load().catch((err) => this.fail(err))
+    this.setData({ span, loading: true })
+    this.reload()
   },
   openChartDay(e) {
-    const day = e.currentTarget.dataset.day
-    if (day) openDay(day)
+    openDay(e.detail.value)
   },
   openDay(e) {
     openDay(e.currentTarget.dataset.day)
   },
   goExport() {
-    wx.navigateTo({ url: '/pages/export/index' })
+    wx.navigateTo({ url: '/pages/export/index?span=' + this.data.span })
   },
   goRecord() {
     wx.switchTab({ url: '/pages/record/index' })

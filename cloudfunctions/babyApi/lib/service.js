@@ -147,10 +147,12 @@ async function bootstrap(ctx) {
   return presentSession(ctx, await babiesOf(ctx))
 }
 
+const ROLES = ['妈妈', '爸爸', '奶奶', '爷爷', '外婆', '外公', '月嫂', '其他']
+
 async function updateMember(ctx, data) {
   requireMember(ctx)
   const patch = clean({
-    roleName: oneOf(data.roleName, ['妈妈', '爸爸', '奶奶', '爷爷', '外婆', '外公', '月嫂', '其他'], ctx.member.roleName || '妈妈'),
+    roleName: oneOf(data.roleName, ROLES, ctx.member.roleName || '其他'),
     displayName: text(data.displayName, 12),
     elderMode: !!data.elderMode,
     updatedAt: ctx.now
@@ -197,8 +199,10 @@ async function saveBaby(ctx, data) {
     const added = await ctx.db.collection('babies').add({ data: payload })
     babyId = added._id
   }
-  await ctx.db.collection('familyMembers').doc(ctx.member._id).update({ data: { currentBabyId: babyId } })
-  ctx.member.currentBabyId = babyId
+  const memberPatch = { currentBabyId: babyId }
+  if (!data._id && ROLES.includes(data.roleName)) memberPatch.roleName = data.roleName
+  await ctx.db.collection('familyMembers').doc(ctx.member._id).update({ data: memberPatch })
+  Object.assign(ctx.member, memberPatch)
   return presentSession(ctx, await babiesOf(ctx))
 }
 
@@ -220,7 +224,11 @@ async function deleteBaby(ctx, data) {
   await ctx.db.collection('babies').doc(baby._id).remove()
   const babies = (await babiesOf(ctx)).filter((item) => item._id !== baby._id)
   const nextId = babies[0] ? babies[0]._id : ''
-  await ctx.db.collection('familyMembers').doc(ctx.member._id).update({ data: { currentBabyId: nextId } })
+  // 所有还停在这只宝宝上的家人，一起切到剩余的第一只（或清空）。
+  const members = await fetchWhere(ctx.db, 'familyMembers', { familyId: baby.familyId, currentBabyId: baby._id })
+  await runBatches(members, (member) => ctx.db.collection('familyMembers').doc(member._id).update({
+    data: { currentBabyId: nextId }
+  }))
   ctx.member.currentBabyId = nextId
   return presentSession(ctx, babies)
 }
@@ -251,11 +259,12 @@ async function joinFamily(ctx, data) {
   if (target._id === ctx.member.familyId) throw fail('你已经在这个家庭里')
   const ownBabies = await babiesOf(ctx)
   if (ownBabies.length) throw fail('这个微信已经有宝宝档案。请把你的邀请码发给家人，让他们加入')
-  await ctx.db.collection('familyMembers').doc(ctx.member._id).update({
-    data: { familyId: target._id, currentBabyId: '', updatedAt: ctx.now }
-  })
-  ctx.member.familyId = target._id
-  ctx.member.currentBabyId = ''
+  const patch = {
+    familyId: target._id, currentBabyId: '', updatedAt: ctx.now,
+    roleName: oneOf(data.roleName, ROLES, ctx.member.roleName || '其他')
+  }
+  await ctx.db.collection('familyMembers').doc(ctx.member._id).update({ data: patch })
+  Object.assign(ctx.member, patch)
   ctx.family = target
   const babies = await babiesOf(ctx)
   if (babies[0]) {

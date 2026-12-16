@@ -1,6 +1,7 @@
 const pageBehavior = require('../../behaviors/page.js')
 const api = require('../../services/api.js')
-const { dayKey, addDays, durationText, prettyDay } = require('../../utils/date.js')
+const { durationText } = require('../../utils/date.js')
+const { fetchRange } = require('../stats/range.js')
 const { buildVisitText } = require('../../utils/view.js')
 
 Page({
@@ -14,6 +15,9 @@ Page({
     hasData: false,
     sleepText: '',
     saving: false
+  },
+  onLoad(query) {
+    this.setData({ span: Number(query.span) === 30 ? 30 : 7 })
   },
   onShow() {
     this.reload()
@@ -40,31 +44,30 @@ Page({
     })
   },
   load() {
-    const endDay = dayKey()
-    const startDay = addDays(endDay, -(this.data.span - 1))
-    this.rangeQuery = { babyId: this.baby._id, startDay, endDay }
-    return api.getRange(this.rangeQuery).then((range) => {
+    const span = this.data.span
+    return fetchRange(this.baby, span).then(({ range, days, query, header }) => {
+      if (span !== this.data.span || query.babyId !== this.baby._id) return
+      this.rangeQuery = query
       this.range = range
       const totals = range.totals || {}
       const hasData = !!(
-        totals.feedCount || totals.diaperCount || totals.sleepMin || totals.medTotal
+        totals.feedCount || totals.diaperCount || totals.sleepMin || totals.medTotal || days.some((d) => d.recordCount)
       )
       this.setData({
         totals,
+        header,
         hasData,
         sleepText: durationText(totals.sleepMin),
-        days: range.days.map((day) => Object.assign({
-          pretty: prettyDay(day.day),
-          sleepText: durationText(day.sleepMin)
-        }, day))
+        days: days.filter((day) => day.recordCount || day.medTotal || day.feedCount || day.diaperCount || day.sleepMin)
+          .reverse().map((day) => Object.assign({ sleepText: durationText(day.sleepMin) }, day))
       })
     })
   },
   onSpan(e) {
     const span = Number(e.currentTarget.dataset.span)
-    if (span === this.data.span) return
-    this.setData({ span })
-    this.load().catch((err) => this.fail(err))
+    if (span === this.data.span || this.data.saving) return
+    this.setData({ span, loading: true })
+    this.reload()
   },
   copy() {
     if (!this.range) return

@@ -11,7 +11,14 @@ function describeDaily(sheet) {
   })
   if (sheet.supplements && sheet.supplements.vd) bits.push('维生素D')
   if (sheet.supplements && sheet.supplements.ad) bits.push('AD')
-  if (sheet.mood) bits.push(sheet.mood)
+  const custom = sheet.supplements && sheet.supplements.custom
+  Object.keys(custom || {}).forEach((key) => { if (custom[key]) bits.push(key) })
+  if (sheet.tummyMin) bits.push('俯卧 ' + sheet.tummyMin + ' 分钟')
+  if (sheet.mood) bits.push('精神' + sheet.mood)
+  if (sheet.jaundice) bits.push('黄疸：' + sheet.jaundice)
+  if (sheet.umbilical) bits.push('脐带：' + sheet.umbilical)
+  if (sheet.weather) bits.push(sheet.weather)
+  if (sheet.note) bits.push(sheet.note)
   return bits.join('、')
 }
 

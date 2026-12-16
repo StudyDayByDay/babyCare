@@ -1,10 +1,12 @@
-<view class="bar {{elder ? 'elder' : ''}}">
+<view class="bar {{elder ? 'elder' : ''}} {{night ? 'night' : ''}}">
   <view
     class="item {{selected === index ? 'on' : ''}}"
     wx:for="{{list}}"
     wx:key="text"
     data-index="{{index}}"
     bindtap="onSwitch"
+    aria-role="button"
+    aria-label="{{item.text + (selected === index ? '，已选中' : '')}}"
     hover-class="item-pressed"
   >
     <view class="tab-icon">

@@ -1,4 +1,11 @@
 const session = require('../services/session.js')
+const theme = require('../utils/theme.js')
+const { parts } = require('../utils/date.js')
+
+function isNight() {
+  const hour = parts(Date.now()).hh
+  return hour >= 21 || hour < 6
+}
 
 const SHARE_TITLE = '宝宝帮记，一起记宝宝的一天'
 const SHARE_PATH = '/pages/today/index'
@@ -14,19 +21,28 @@ module.exports = Behavior({
     elder: false,
     ready: false,
     pageError: '',
-    settled: false
+    night: isNight()
   },
   pageLifetimes: {
     show() {
       enableShare()
-      if (this._leftPage && !this.data.settled) this.setData({ settled: true })
-    },
-    hide() {
-      this._leftPage = true
+      this.syncTheme()
     }
   },
   methods: {
+    syncTheme() {
+      const night = isNight()
+      if (this.appliedNight === night) return
+      this.appliedNight = night
+      const bg = night ? theme.night.bg : theme.bg
+      this.setData({ night })
+      if (wx.setNavigationBarColor) wx.setNavigationBarColor({ backgroundColor: bg, frontColor: night ? '#ffffff' : '#000000' })
+      if (wx.setBackgroundColor) wx.setBackgroundColor({ backgroundColor: bg })
+      const tab = this.getTabBar && this.getTabBar()
+      if (tab) tab.setData({ night })
+    },
     prepare() {
+      this.syncTheme()
       return session.ensure().then((data) => {
         const elder = !!(data.member && data.member.elderMode)
         this.setData({ elder, ready: true, pageError: '' })
@@ -37,6 +53,7 @@ module.exports = Behavior({
       if (typeof this.getTabBar === 'function' && this.getTabBar()) {
         this.getTabBar().setData({
           selected: index,
+          night: this.data.night,
           elder: elder != null ? elder : this.data.elder
         })
       }

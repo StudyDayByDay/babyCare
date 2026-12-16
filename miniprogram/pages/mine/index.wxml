@@ -1,4 +1,5 @@
-<view class="page tab {{elder ? 'elder' : ''}} {{settled ? 'settled' : ''}}">
+<wxs module="cal" src="../../utils/calendar.wxs" />
+<view class="page tab {{elder ? 'elder' : ''}} {{night ? 'night' : ''}}">
   <block wx:if="{{loading}}">
     <view class="skeleton-card">
       <view class="skeleton-line w-40"></view>
@@ -23,7 +24,7 @@
         <view class="page-head-main profile-main">
           <view class="eyebrow">当前宝宝</view>
           <view class="title mt-1">{{baby.nickname}}</view>
-          <view class="sub mt-1">{{baby.birthday}} · {{baby.gender}}</view>
+          <view class="sub mt-1">{{cal.date(baby.birthday)}}{{baby.gender ? ' · ' + baby.gender : ''}}</view>
         </view>
       </view>
       <button class="btn btn-secondary btn-block" hover-class="is-pressed" bindtap="editBaby">编辑档案</button>
@@ -55,6 +56,14 @@
     </view>
 
     <view class="card">
+      <view class="switch-row">
+        <view class="switch-copy">
+          <view class="heading">大字模式</view>
+          <view class="caption">文字和按钮一起放大，只影响自己</view>
+        </view>
+        <switch checked="{{elder}}" color="{{theme.brandStrong}}" bindchange="onElder" />
+      </view>
+      <view class="divider"></view>
       <view class="field">
         <text class="label">我是</text>
         <picker mode="selector" range="{{roles}}" value="{{roleIndex}}" bindchange="onRole">
@@ -63,7 +72,7 @@
       </view>
       <view class="field">
         <text class="label">怎么称呼（可不填）</text>
-        <input
+        <input cursor-spacing="110"
           class="input"
           value="{{displayName}}"
           maxlength="20"
@@ -72,13 +81,6 @@
           placeholder="例如：王阿姨"
           placeholder-class="input-ph"
         />
-      </view>
-      <view class="switch-row">
-        <view class="switch-copy">
-          <view class="heading">大字模式</view>
-          <view class="caption">按钮和字更大，给老人用</view>
-        </view>
-        <switch checked="{{elder}}" color="{{theme.brandStrong}}" bindchange="onElder" />
       </view>
       <view class="caption mt-2">改动会自动保存。</view>
     </view>

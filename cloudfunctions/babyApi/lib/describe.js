@@ -83,7 +83,7 @@ function describeDaily(sheet) {
 function doseStatus(status) {
   if (status === 'taken') return '已吃'
   if (status === 'skipped') return '没吃'
-  return '待吃'
+  return '未记录'
 }
 
 function describeDose(dose) {

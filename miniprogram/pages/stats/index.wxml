@@ -1,4 +1,4 @@
-<view class="page tab {{elder ? 'elder' : ''}} {{settled ? 'settled' : ''}}">
+<view class="page tab {{elder ? 'elder' : ''}} {{night ? 'night' : ''}}">
   <block wx:if="{{loading}}">
     <view class="skeleton-card">
       <view class="skeleton-line w-40"></view>
@@ -30,6 +30,7 @@
   </view>
 
   <block wx:else>
+    <view class="heading mb-3">{{header.nickname}}的近况</view>
     <view class="segmented mb-3">
       <view
         class="segmented-item {{span === 7 ? 'on' : ''}}"
@@ -50,7 +51,7 @@
         <view class="card-title">每天平均</view>
         <view class="sub">{{chartRange}}</view>
       </view>
-      <view class="caption mb-3">点一块，下面的图就换成这一项。</view>
+      <view class="caption mb-3">按 {{span}} 天平均，包含无记录的日子。</view>
       <view class="metric-grid">
         <view
           class="metric-tile c-{{item.tone}} {{chartMetric === item.key ? 'on' : ''}}"
@@ -58,19 +59,19 @@
           wx:key="key"
           data-metric="{{item.key}}"
           bindtap="onChartMetric"
+          aria-role="button"
+          aria-label="{{item.label + '日均' + item.avg + item.unit + (chartMetric === item.key ? '，已选中' : '，查看趋势')}}"
           hover-class="is-pressed"
         >
           <view class="metric-head">
-            <view class="metric-icon">
-              <icon name="{{item.icon}}" size="{{36}}" elder="{{elder}}" />
-            </view>
+            <view class="legend-dot"></view>
             <text class="metric-label">{{item.label}}</text>
+            <view wx:if="{{chartMetric === item.key}}" class="selected-tick"></view>
           </view>
           <view class="metric-line">
             <text class="metric-value">{{item.avg}}</text>
             <text class="metric-unit">{{item.unit}}</text>
           </view>
-          <view class="metric-sub">{{span}} 天共 {{item.total}} {{item.unit}}</view>
         </view>
       </view>
     </view>
@@ -86,8 +87,6 @@
             class="chart-col"
             wx:for="{{chart}}"
             wx:key="day"
-            data-day="{{item.day}}"
-            bindtap="openChartDay"
           >
             <view class="chart-value" wx:if="{{item.value}}">{{item.value}}</view>
             <view class="chart-track">
@@ -98,7 +97,8 @@
           </view>
         </view>
       </view>
-      <view class="chart-range">虚线是每天平均 · 点柱子看那一天</view>
+      <view class="chart-range">{{chartRange}} · 虚线为日均</view>
+      <view class="caption text-center" wx:if="{{chartMetric === 'sleep'}}">跨夜睡眠计入睡着的那天</view>
       <view class="chart-summary">
         <view class="chart-summary-item key">
           <view class="eyebrow">每天平均</view>
@@ -113,6 +113,9 @@
           <view class="chart-summary-value">{{chartTotal}} {{chartUnit}}</view>
         </view>
       </view>
+      <picker mode="date" start="{{query.startDay}}" end="{{query.endDay}}" value="{{query.endDay}}" bindchange="openChartDay">
+        <view class="collapse-head">选一天看记录 ›</view>
+      </picker>
     </view>
 
     <view class="card" wx:if="{{hasData && (milkTotal || breastMin || diaperTotal)}}">
@@ -205,7 +208,7 @@
 
     <view class="card" wx:if="{{hasData && markedDays.length}}">
       <view class="card-head">
-        <view class="card-title">有记录的天</view>
+        <view class="card-title">逐日回看</view>
         <view class="pill skip">{{markedDays.length}} 天</view>
       </view>
       <view

@@ -1,0 +1,9 @@
+// picker 的值仍是 YYYY-MM-DD，页面显示中文年月日。
+function date(day, short) {
+  if (!day) return '选择日期'
+  var p = day.split('-')
+  if (p.length !== 3) return day
+  var year = short && p[0] == getDate(getDate().getTime() + 28800000).getUTCFullYear() ? '' : p[0] + '年'
+  return year + p[1] * 1 + '月' + p[2] * 1 + '日'
+}
+module.exports = { date: date }

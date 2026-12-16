@@ -12,6 +12,8 @@
 }
 .sheet-panel {
   width: 100%;
+  max-height: 88vh;
+  overflow-y: auto;
   box-sizing: border-box;
   padding: var(--sp-2, 16rpx) var(--sp-4, 32rpx) calc(var(--sp-2, 16rpx) + env(safe-area-inset-bottom));
   background: var(--surface, #FFFFFF);
@@ -32,28 +34,23 @@
   height: 8rpx;
   margin: 0 auto var(--sp-2, 16rpx);
   border-radius: 999rpx;
-  background: var(--surface-3, #F6E3D7);
+  background: var(--surface-3, #EDE9E3);
 }
 .sheet-title {
   padding: var(--sp-1, 8rpx) 0 var(--sp-2, 16rpx);
   font-size: var(--fs-heading, 36rpx);
   font-weight: 700;
-  color: var(--ink, #3B2A22);
+  color: var(--ink, #302A26);
 }
 .sheet-item {
   display: flex;
   align-items: center;
   min-height: var(--tap-min, 96rpx);
   padding: var(--sp-2, 16rpx) 0;
-  border-top: 2rpx solid var(--line, #F0E0D5);
-  animation: fade-up 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-@keyframes fade-up {
-  from { opacity: 0; transform: translateY(16rpx); }
-  to { opacity: 1; transform: translateY(0); }
+  border-top: 2rpx solid var(--line, #EAE5DE);
 }
 .sheet-item.is-pressed {
-  background: var(--surface-2, #FFF0E6);
+  background: var(--surface-2, #F4F1EC);
 }
 .sheet-main {
   flex: 1;
@@ -62,7 +59,7 @@
 .sheet-label {
   font-size: var(--fs-body, 32rpx);
   font-weight: 700;
-  color: var(--ink, #3B2A22);
+  color: var(--ink, #302A26);
 }
 .sheet-item.danger .sheet-label {
   color: var(--danger, #C8322F);
@@ -70,10 +67,10 @@
 .sheet-hint {
   margin-top: 4rpx;
   font-size: var(--fs-caption, 28rpx);
-  color: var(--ink-3, #7A665D);
+  color: var(--ink-3, #71665D);
 }
 .sheet-chev {
-  color: var(--ink-3, #7A665D);
+  color: var(--ink-3, #71665D);
   font-size: 40rpx;
   line-height: 1;
   margin-left: var(--sp-2, 16rpx);

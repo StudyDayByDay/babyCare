@@ -1,4 +1,5 @@
-<view class="page form {{elder ? 'elder' : ''}} {{settled ? 'settled' : ''}}">
+<wxs module="cal" src="../../utils/calendar.wxs" />
+<view class="page form {{elder ? 'elder' : ''}} {{night ? 'night' : ''}}">
   <block wx:if="{{loading}}">
     <view class="skeleton-card">
       <view class="skeleton-line w-40"></view>
@@ -16,7 +17,7 @@
   <block wx:else>
     <view class="page-head">
       <view class="page-head-main">
-        <view class="display">{{title}}</view>
+        <view class="display">{{nickname}} · {{recordId ? '修改记录' : title}}</view>
         <view class="caption mt-1">{{typeHint}}</view>
         <view class="caption" wx:if="{{dayNote}}">{{dayNote}}</view>
       </view>
@@ -27,26 +28,26 @@
 
     <view class="card" wx:if="{{type === 'sleep'}}">
       <view class="field">
-        <text class="label">开始</text>
+        <text class="label">几点睡着的</text>
         <view class="pair">
           <view class="pair-item">
             <picker mode="date" value="{{startDay}}" bindchange="onPick" data-field="startDay">
-              <view class="input picker-face">{{startDay}}<text class="chev">›</text></view>
+              <view class="input picker-face">{{cal.date(startDay, true)}}<text class="chev">›</text></view>
             </picker>
           </view>
           <view class="pair-item">
             <picker mode="time" value="{{startTime}}" bindchange="onPick" data-field="startTime">
-              <view class="input picker-face">{{startTime}}<text class="chev">›</text></view>
+              <view class="input picker-face">{{startTime || '选时间'}}<text class="chev">›</text></view>
             </picker>
           </view>
         </view>
       </view>
       <view class="field">
-        <text class="label">结束</text>
+        <text class="label">几点醒的</text>
         <view class="pair">
           <view class="pair-item">
             <picker mode="date" value="{{endDay}}" bindchange="onPick" data-field="endDay">
-              <view class="input picker-face">{{endDay}}<text class="chev">›</text></view>
+              <view class="input picker-face">{{cal.date(endDay, true)}}<text class="chev">›</text></view>
             </picker>
           </view>
           <view class="pair-item">
@@ -55,9 +56,9 @@
             </picker>
           </view>
         </view>
-        <view class="muted mt-1">结束早于开始时，按第二天计算。</view>
+        <view class="muted mt-1">跨夜时，请把入睡日期选为前一天。</view>
       </view>
-      <view class="caption" wx:if="{{sleepDuration}}">这次睡了 {{sleepDuration}}</view>
+      <view class="heading" wx:if="{{sleepDuration}}">这次睡了 {{sleepDuration}}</view>
       <view class="field" wx:if="{{showMore}}">
         <text class="label">头朝向</text>
         <view class="chips">
@@ -74,12 +75,12 @@
       </view>
     </view>
 
-    <view class="card" wx:else>
+    <view class="card time-card" wx:else>
       <view class="pair">
         <view class="pair-item">
           <text class="label">日期</text>
           <picker mode="date" value="{{day}}" bindchange="onPick" data-field="day">
-            <view class="input picker-face">{{day}}<text class="chev">›</text></view>
+            <view class="input picker-face">{{cal.date(day, true)}}<text class="chev">›</text></view>
           </picker>
         </view>
         <view class="pair-item">
@@ -89,7 +90,7 @@
           </picker>
         </view>
       </view>
-      <view class="chips mt-2">
+      <view class="chips mt-2" wx:if="{{!dayNote && !recordId}}">
         <view class="chip {{timePreset === 'now' ? 'on' : ''}}" data-min="0" data-preset="now" bindtap="setAgo" hover-class="is-pressed">现在</view>
         <view class="chip {{timePreset === '5' ? 'on' : ''}}" data-min="5" data-preset="5" bindtap="setAgo" hover-class="is-pressed">5 分钟前</view>
         <view class="chip {{timePreset === '30' ? 'on' : ''}}" data-min="30" data-preset="30" bindtap="setAgo" hover-class="is-pressed">半小时前</view>
@@ -131,7 +132,7 @@
         </block>
         <block wx:else>
           <text class="label">{{item.label}}</text>
-          <input
+          <input cursor-spacing="110"
             class="input"
             value="{{values[item.key]}}"
             data-key="{{item.key}}"
@@ -144,6 +145,17 @@
     </view>
 
     <view class="card" wx:if="{{type === 'feed'}}">
+      <button wx:if="{{previousLabel && !formulaMl && !bottleBreastMl}}" class="btn btn-block btn-secondary" hover-class="is-pressed" bindtap="usePrevious">沿用上次：{{previousLabel}}</button>
+      <view class="heading mt-2 mb-3" wx:if="{{feedSummary}}">这次：{{feedSummary}}</view>
+      <view class="heading mt-2 mb-3" wx:else>瓶喂</view>
+      <view class="field">
+        <text class="label">配方奶</text>
+        <stepper elder="{{elder}}" value="{{formulaMl}}" min="{{0}}" max="{{500}}" step="{{5}}" unit="毫升" presets="60,90,120,150" bind:change="onStep" data-field="formulaMl" />
+      </view>
+      <view class="field">
+        <text class="label">瓶喂母乳</text>
+        <stepper elder="{{elder}}" value="{{bottleBreastMl}}" min="{{0}}" max="{{500}}" step="{{5}}" unit="毫升" presets="60,90,120,150" bind:change="onStep" data-field="bottleBreastMl" />
+      </view>
       <view class="heading mb-3">亲喂</view>
       <view class="field">
         <text class="label">左侧</text>
@@ -152,15 +164,6 @@
       <view class="field">
         <text class="label">右侧</text>
         <stepper elder="{{elder}}" value="{{rightMin}}" min="{{0}}" max="{{180}}" step="{{1}}" unit="分钟" bind:change="onStep" data-field="rightMin" />
-      </view>
-      <view class="heading mb-3 mt-4">瓶喂</view>
-      <view class="field">
-        <text class="label">瓶喂母乳</text>
-        <stepper elder="{{elder}}" value="{{bottleBreastMl}}" min="{{0}}" max="{{500}}" step="{{5}}" unit="毫升" presets="60,90,120,150" bind:change="onStep" data-field="bottleBreastMl" />
-      </view>
-      <view class="field">
-        <text class="label">配方奶</text>
-        <stepper elder="{{elder}}" value="{{formulaMl}}" min="{{0}}" max="{{500}}" step="{{5}}" unit="毫升" presets="60,90,120,150" bind:change="onStep" data-field="formulaMl" />
       </view>
       <view class="field" wx:if="{{showMore}}">
         <text class="label">吐奶</text>
@@ -176,7 +179,6 @@
           >{{item}}</view>
         </view>
       </view>
-      <view class="caption" wx:if="{{feedSummary}}">这次：{{feedSummary}}</view>
     </view>
 
     <view class="card" wx:if="{{type === 'diaper'}}">
@@ -238,7 +240,7 @@
     <view class="card" wx:if="{{type === 'solid'}}">
       <view class="field">
         <text class="label required">吃了什么</text>
-        <input
+        <input cursor-spacing="110"
           class="input"
           value="{{solidName}}"
           bindinput="onInput"
@@ -263,7 +265,7 @@
       </view>
       <view class="field" wx:if="{{showMore}}">
         <text class="label">量（可不填）</text>
-        <input
+        <input cursor-spacing="110"
           class="input"
           value="{{amountText}}"
           bindinput="onInput"
@@ -312,7 +314,7 @@
         </view>
       </view>
       <view class="field">
-        <input
+        <input cursor-spacing="110"
           class="input"
           value="{{milestone}}"
           bindinput="onInput"
@@ -341,7 +343,7 @@
       </view>
       <view class="field">
         <text class="label required">记下这次</text>
-        <textarea
+        <textarea cursor-spacing="110"
           class="textarea"
           value="{{noteText}}"
           bindinput="onInput"
@@ -365,7 +367,7 @@
     <view class="card" wx:if="{{showMore && (type === 'feed' || type === 'diaper' || type === 'sleep' || type === 'solid')}}">
       <view class="field">
         <text class="label">备注</text>
-        <input
+        <input cursor-spacing="110"
           class="input"
           value="{{note}}"
           bindinput="onInput"
@@ -388,6 +390,6 @@
       loading="{{saving}}"
       disabled="{{saving}}"
       bindtap="save"
-    >保存</button>
+    >{{recordId ? '保存修改' : '记下这一次'}}</button>
   </view>
 </view>

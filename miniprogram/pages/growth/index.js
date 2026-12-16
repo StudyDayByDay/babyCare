@@ -144,6 +144,7 @@ Page({
     if (!model) return
     const selectedDay = this.data.selectedDay
     const elder = !!this.data.elder
+    const colors = this.data.night ? theme.night : theme
     wx.createSelectorQuery().select('#growth-chart').fields({ node: true, size: true }).exec((res) => {
       const box = res && res[0]
       if (!box || !box.node || !box.width || !box.height) {
@@ -163,8 +164,9 @@ Page({
       const width = box.width
       const height = box.height
       ctx.clearRect(0, 0, width, height)
-      const left = elder ? 58 : 48
-      const right = model.sex ? 40 : 12
+      const size = Math.max(elder ? 16 : 14, Math.ceil((elder ? 32 : 28) * width / 618))
+      const left = Math.ceil(size * 3.5)
+      const right = model.sex ? Math.ceil(size * 2.6) : Math.ceil(size * 1.5)
       const top = 16
       const bottom = elder ? 36 : 28
       const plotW = width - left - right
@@ -172,11 +174,11 @@ Page({
       if (plotW < 20 || plotH < 20 || !(model.yMax > model.yMin)) return
       const xOf = (month) => left + (month / model.xMax) * plotW
       const yOf = (value) => top + (1 - (value - model.yMin) / (model.yMax - model.yMin)) * plotH
-      const font = (elder ? 14 : 12) + 'px sans-serif'
+      const font = size + 'px sans-serif'
       ctx.font = font
       ctx.lineWidth = 1
-      ctx.strokeStyle = theme.line
-      ctx.fillStyle = theme.ink2
+      ctx.strokeStyle = colors.line
+      ctx.fillStyle = colors.ink2
       ctx.textAlign = 'right'
       ctx.textBaseline = 'middle'
       for (let i = 0; i < 3; i += 1) {
@@ -196,6 +198,10 @@ Page({
         ctx.fillText(label, xOf(month), top + plotH + 8)
       })
       if (model.refs.length) {
+        const last = model.refs[model.refs.length - 1]
+        const gap = size + 4
+        const mid = Math.min(top + plotH - gap, Math.max(top + gap, yOf(last.band[1])))
+        const labels = [Math.max(mid + gap, yOf(last.band[0])), mid, Math.min(mid - gap, yOf(last.band[2]))]
         ;[0, 2, 1].forEach((index) => {
           ctx.beginPath()
           model.refs.forEach((row, i) => {
@@ -205,15 +211,14 @@ Page({
             else ctx.lineTo(x, y)
           })
           ctx.setLineDash(index === 1 ? [] : [4, 4])
-          ctx.strokeStyle = index === 1 ? theme.ink2 : theme.ink3
+          ctx.strokeStyle = index === 1 ? colors.ink2 : colors.ink3
           ctx.lineWidth = index === 1 ? 1.5 : 1
           ctx.stroke()
-          const last = model.refs[model.refs.length - 1]
           ctx.setLineDash([])
-          ctx.fillStyle = theme.ink3
+          ctx.fillStyle = colors.ink3
           ctx.textAlign = 'left'
           ctx.textBaseline = 'middle'
-          ctx.fillText(['P3', 'P50', 'P97'][index], xOf(last.month) + 4, yOf(last.band[index]))
+          ctx.fillText(['P3', 'P50', 'P97'][index], xOf(last.month) + 4, labels[index])
         })
       }
       const points = model.points
@@ -226,7 +231,7 @@ Page({
           if (i === 0) ctx.moveTo(x, y)
           else ctx.lineTo(x, y)
         })
-        ctx.strokeStyle = theme.brandStrong
+        ctx.strokeStyle = colors.brandStrong
         ctx.lineWidth = 3
         ctx.stroke()
         points.forEach((point) => {
@@ -235,11 +240,11 @@ Page({
           const on = point.day === selectedDay
           ctx.beginPath()
           ctx.arc(x, y, on ? 6 : 4, 0, Math.PI * 2)
-          ctx.fillStyle = theme.brandStrong
+          ctx.fillStyle = colors.brandStrong
           ctx.fill()
           if (on) {
             ctx.lineWidth = 2
-            ctx.strokeStyle = '#FFFFFF'
+            ctx.strokeStyle = colors.surface
             ctx.stroke()
           }
         })

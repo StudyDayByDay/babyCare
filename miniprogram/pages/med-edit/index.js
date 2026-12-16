@@ -24,7 +24,7 @@ function buildSlots(count, amount, prev) {
   const times = DEFAULT_TIMES[count] || DEFAULT_TIMES[3]
   return times.map((time, index) => ({
     time: prev && prev[index] ? prev[index].time : time,
-    doseAmount: amount
+    doseAmount: prev && prev[index] ? prev[index].doseAmount : amount
   }))
 }
 
@@ -236,7 +236,7 @@ Page({
     let timeText = ''
     if (d.frequencyType === 'timesPerDay') {
       freq = '一天 ' + d.timesPerDay + ' 次'
-      timeText = '，时间 ' + d.slots.map((slot) => slot.time).join(' / ')
+      timeText = '，' + d.slots.map((slot) => d.sameDose ? slot.time : slot.time + ' ' + slot.doseAmount + ' ' + unit).join(' / ')
     } else if (d.frequencyType === 'intervalHours') {
       freq = '每隔 ' + d.intervalHours + ' 小时'
       timeText = '，第一顿 ' + d.firstTime
@@ -244,9 +244,8 @@ Page({
     const spanText = d.frequencyType === 'asNeeded'
       ? ''
       : '，从 ' + prettyDay(d.startDay) + ' 吃 ' + d.days + ' 天'
-    this.setData({
-      summaryText: freq + '，一次 ' + d.doseAmount + ' ' + unit + timeText + spanText
-    })
+    const amount = d.frequencyType === 'timesPerDay' && !d.sameDose ? '' : '，一次 ' + d.doseAmount + ' ' + unit
+    this.setData({ summaryText: d.name + '：' + freq + amount + timeText + spanText })
   },
   clearError() {
     if (this.data.formError || Object.keys(this.data.errors || {}).length) {

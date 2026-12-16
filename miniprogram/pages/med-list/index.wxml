@@ -1,4 +1,4 @@
-<view class="page {{elder ? 'elder' : ''}} {{settled ? 'settled' : ''}}">
+<view class="page {{elder ? 'elder' : ''}} {{night ? 'night' : ''}}">
   <block wx:if="{{loading}}">
     <view class="skeleton-card">
       <view class="skeleton-line w-40"></view>
@@ -31,14 +31,14 @@
   <block wx:else>
     <view class="page-head">
       <view class="page-head-main">
-        <view class="display">{{isToday ? '用药' : dayPretty}}</view>
+        <view class="display">{{nickname}} · {{isToday ? '今天用药' : dayPretty}}</view>
         <view class="caption mt-1">剂量和次数按医嘱自己填，这里只负责记和提醒。</view>
         <view class="link" wx:if="{{!isToday}}" bindtap="goToday" hover-class="is-pressed">回到今天</view>
       </view>
       <button class="btn btn-primary btn-sm" hover-class="is-pressed" bindtap="create">添加用药</button>
     </view>
 
-    <view class="card" wx:if="{{totalToday || templateReady}}">
+    <view class="card" wx:if="{{totalToday}}">
       <block wx:if="{{totalToday}}">
         <view class="row">
           <view class="heading">{{isToday ? '今天已吃' : '这一天已吃'}}</view>
@@ -48,14 +48,7 @@
           <view class="progress-fill" style="width: {{medPercent}}%;"></view>
         </view>
       </block>
-      <view class="{{totalToday ? 'med-action' : ''}}" wx:if="{{templateReady}}">
-        <button class="btn btn-secondary btn-block" hover-class="is-pressed" bindtap="allowRemind">允许吃药提醒</button>
-      </view>
-    </view>
-
-    <view class="card" wx:if="{{!templateReady}}">
-      <view class="heading">微信通知还没打开</view>
-      <view class="caption mt-1">每一顿仍然会出现在今天。配置订阅模板后，手机会收到服务通知。</view>
+      <view class="sub mt-2">未记录不代表没吃。请先和家人核对。</view>
     </view>
 
     <view
@@ -63,17 +56,18 @@
       wx:for="{{doseGroups}}"
       wx:key="time"
       wx:for-item="group"
-      style="animation-delay: {{index * 50 + 120}}ms"
     >
       <view class="row mb-2">
         <view class="title">{{group.time}}</view>
-        <view class="pill {{group.pending ? 'pending' : 'done'}}">{{group.pending ? '待吃' : '已完成'}}</view>
+        <view class="pill {{group.pending ? 'pending' : 'done'}}">{{group.pending ? '待核对' : '已记录'}}</view>
       </view>
       <view class="dose-block" wx:for="{{group.items}}" wx:key="_id" wx:for-item="dose">
         <view class="row">
           <view class="grow">
             <view class="list-title">{{dose.name}}</view>
-            <view class="list-sub">计划 {{dose.planDoseText}}<text wx:if="{{dose.memberName}}"> · {{dose.memberName}}</text></view>
+            <view class="list-sub">计划 {{dose.planDoseText}}</view>
+            <view class="heading mt-1" wx:if="{{dose.actual}}">{{dose.actual}}</view>
+            <view class="list-sub" wx:if="{{dose.memberName}}">{{dose.memberName}}记的</view>
             <view class="list-sub" wx:if="{{dose.note}}">{{dose.note}}</view>
           </view>
           <view class="pill {{dose.statusClass}}">{{dose.statusText}}</view>
@@ -83,29 +77,29 @@
             class="btn btn-primary btn-sm"
             hover-class="is-pressed"
             data-id="{{dose._id}}"
-            data-when="now"
+            data-when="{{isToday ? 'now' : 'plan'}}"
             bindtap="markTaken"
-          >吃了</button>
+          >{{isToday ? '记为已吃' : '按计划补记'}}</button>
           <button
-            class="btn btn-icon"
+            class="btn btn-ghost btn-sm"
             hover-class="is-pressed"
             data-id="{{dose._id}}"
             data-status="{{dose.status}}"
             data-amount="{{dose.doseAmount}}"
             bindtap="openSheet"
             aria-label="更多操作"
-          >…</button>
+          >更多</button>
         </view>
         <view wx:else class="dose-actions mt-2">
           <button
-            class="btn btn-icon"
+            class="btn-text"
             hover-class="is-pressed"
             data-id="{{dose._id}}"
             data-status="{{dose.status}}"
             data-amount="{{dose.doseAmount}}"
             bindtap="openSheet"
             aria-label="更多操作"
-          >…</button>
+          >{{dose.status === 'taken' ? '改数量' : '更正记录'}}</button>
         </view>
         <view wx:if="{{editId === dose._id}}" class="dose-edit mt-2">
           <stepper
@@ -119,7 +113,7 @@
           />
           <view class="pair mt-2">
             <button class="btn btn-secondary" hover-class="is-pressed" bindtap="cancelEdit">取消</button>
-            <button class="btn btn-primary" hover-class="is-pressed" bindtap="confirmAmount">按这个数量记已吃</button>
+            <button class="btn btn-primary" hover-class="is-pressed" bindtap="confirmAmount">{{dose.status === 'taken' ? '保存数量' : '记为已吃'}}</button>
           </view>
         </view>
       </view>
@@ -129,7 +123,7 @@
       <empty
         icon="med"
         tone="med"
-        title="今天没有按顿安排的药"
+        title="这一天没有按顿安排的药"
         hint="按医嘱添加一个疗程，之后每顿都会出现在这里。"
         action-text="添加用药"
         elder="{{elder}}"
@@ -137,11 +131,16 @@
       />
     </view>
 
-    <block wx:if="{{meds.length}}">
+    <view class="card" wx:if="{{isToday && meds.length}}">
+      <view class="heading">微信提醒</view>
+      <view class="caption mt-1">{{templateReady ? '每次允许可收到一次通知。家人需要各自开启。' : '通知暂不可用，仍可在这里查看和记录。'}}</view>
+      <button wx:if="{{templateReady}}" class="btn btn-secondary btn-block mt-2" hover-class="is-pressed" bindtap="allowRemind">允许一次提醒</button>
+    </view>
+    <block wx:if="{{meds.length && isToday}}">
       <view class="section-head mt-3">
         <view class="card-title">进行中的疗程</view>
       </view>
-      <view class="card" wx:for="{{meds}}" wx:key="_id" style="animation-delay: {{index * 45 + 160}}ms">
+      <view class="card" wx:for="{{meds}}" wx:key="_id">
         <view class="heading">{{item.name}}</view>
         <view class="sub mt-1">{{item.planText}}</view>
         <view class="mt-2">

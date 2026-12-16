@@ -8,6 +8,9 @@ Page({
   behaviors: [pageBehavior],
   data: {
     loading: true,
+    showMore: false,
+    roles: ['妈妈', '爸爸', '奶奶', '爷爷', '外婆', '外公', '月嫂', '其他'],
+    roleName: '',
     id: '',
     nickname: '',
     gender: '未填',
@@ -51,6 +54,7 @@ Page({
         return
       }
       this.filled = true
+      this.setData({ firstBaby: !data.babies.length, roleName: data.member.roleName })
       if (this.fresh) {
         this.setData({ loading: false, pageError: '' })
         return
@@ -65,6 +69,7 @@ Page({
   },
   fill(baby) {
     this.setData({
+      showMore: true,
       id: baby._id,
       nickname: baby.nickname || '',
       gender: baby.gender || '未填',
@@ -80,6 +85,9 @@ Page({
       notes: baby.notes || '',
       customSupplements: baby.customSupplements || []
     })
+  },
+  toggleMore() {
+    this.setData({ showMore: !this.data.showMore })
   },
   onInput(e) {
     const field = e.currentTarget.dataset.field
@@ -128,7 +136,7 @@ Page({
     const errors = {}
     const nickname = String(this.data.nickname || '').trim()
     if (!nickname) errors.nickname = '写一个称呼吧'
-    else if (nickname.length > 20) errors.nickname = '称呼最多 20 个字'
+    else if (nickname.length > 12) errors.nickname = '称呼最多 12 个字'
     if (!this.data.birthday) errors.birthday = '选一下出生日'
     const first = Object.keys(errors)[0]
     this.setData({ errors, formError: first ? errors[first] : '' })
@@ -141,6 +149,7 @@ Page({
     this.setData({ saving: true })
     api.saveBaby({
       _id: this.data.id,
+      roleName: this.data.firstBaby ? this.data.roleName : '',
       nickname: String(this.data.nickname || '').trim(),
       gender: this.data.gender,
       birthday: this.data.birthday,
@@ -155,7 +164,6 @@ Page({
       customSupplements: this.data.customSupplements
     }).then((data) => {
       session.apply(data)
-      this.setData({ saving: false })
       this.ok('已保存')
       this.backAfter(450)
     }).catch((err) => {

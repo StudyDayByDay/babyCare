@@ -1,4 +1,5 @@
-<view class="page form {{elder ? 'elder' : ''}} {{settled ? 'settled' : ''}}">
+<wxs module="cal" src="../../utils/calendar.wxs" />
+<view class="page form {{elder ? 'elder' : ''}} {{night ? 'night' : ''}}">
   <block wx:if="{{loading}}">
     <view class="skeleton-card">
       <view class="skeleton-line w-40"></view>
@@ -17,7 +18,7 @@
     <view class="page-head">
       <view class="page-head-main">
         <view class="display">宝宝档案</view>
-        <view class="caption mt-1">出生日用来算第几天，也用来决定这个阶段要记哪些。</view>
+        <view class="caption mt-1">填好小名和出生日就能开始记录，其他信息随时补。</view>
       </view>
       <view class="avatar lg"><icon name="baby-w" size="{{52}}" elder="{{elder}}" /></view>
     </view>
@@ -28,10 +29,10 @@
       <view class="heading mb-3">基本信息</view>
       <view class="field">
         <text class="label required">怎么称呼</text>
-        <input
+        <input cursor-spacing="110"
           class="input {{errors.nickname ? 'is-error' : ''}}"
           value="{{nickname}}"
-          maxlength="20"
+          maxlength="12"
           bindinput="onInput"
           data-field="nickname"
           placeholder="乳名"
@@ -57,11 +58,24 @@
         <text class="label required">出生日</text>
         <picker mode="date" value="{{birthday}}" end="{{today}}" bindchange="onBirth">
           <view class="input picker-face {{errors.birthday ? 'is-error' : ''}}">
-            {{birthday || '选择日期'}}<text class="chev">›</text>
+            {{cal.date(birthday)}}<text class="chev">›</text>
           </view>
         </picker>
         <text class="field-error" wx:if="{{errors.birthday}}">{{errors.birthday}}</text>
       </view>
+      <view class="field" wx:if="{{firstBaby}}">
+        <text class="label">我是宝宝的</text>
+        <view class="chips">
+          <view wx:for="{{roles}}" wx:key="*this" class="chip {{roleName === item ? 'on' : ''}}" data-field="roleName" data-value="{{item}}" bindtap="onChip" hover-class="is-pressed">{{item}}</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="collapse-head mb-3 {{showMore ? 'open' : ''}}" bindtap="toggleMore" hover-class="is-pressed">
+      {{showMore ? '收起选填项' : '出生情况、过敏和补剂（选填）'}}<text class="chev">›</text>
+    </view>
+    <view class="card" wx:if="{{showMore}}">
+      <view class="heading mb-3">出生情况</view>
       <view class="field">
         <text class="label">出生时间（可不填）</text>
         <picker mode="time" value="{{birthTime}}" bindchange="onTime">
@@ -82,10 +96,6 @@
           >{{item}}</view>
         </view>
       </view>
-    </view>
-
-    <view class="card">
-      <view class="heading mb-3">出生情况</view>
       <view class="field">
         <text class="label">孕周（0 表示不记）</text>
         <stepper elder="{{elder}}" value="{{gestationalWeeks}}" min="{{0}}" max="{{43}}" step="{{1}}" unit="周" bind:change="onStep" data-field="gestationalWeeks" />
@@ -105,11 +115,11 @@
       </view>
     </view>
 
-    <view class="card">
+    <view class="card" wx:if="{{showMore}}">
       <view class="heading mb-3">健康和补充</view>
       <view class="field">
         <text class="label">过敏或不适（原话）</text>
-        <input
+        <input cursor-spacing="110"
           class="input"
           value="{{allergies}}"
           bindinput="onInput"
@@ -120,7 +130,7 @@
       </view>
       <view class="field">
         <text class="label">其他说明</text>
-        <textarea
+        <textarea cursor-spacing="110"
           class="textarea"
           value="{{notes}}"
           bindinput="onInput"
@@ -138,7 +148,7 @@
             <button class="btn-text danger" data-index="{{index}}" catchtap="removeSup">移除</button>
           </view>
         </view>
-        <input
+        <input cursor-spacing="110"
           class="input"
           value="{{supInput}}"
           bindinput="onSup"

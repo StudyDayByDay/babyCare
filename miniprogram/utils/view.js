@@ -1,10 +1,10 @@
-const { durationText, timeKey } = require('./date.js')
+const { durationText, timeKey, dayKey, parts, addDays } = require('./date.js')
 const { iconFor, toneFor } = require('./stage.js')
 
 function statusText(status) {
   if (status === 'taken') return '已吃'
   if (status === 'skipped') return '没吃'
-  return '待吃'
+  return '未记录'
 }
 
 function buildVisitText(baby, range) {
@@ -30,56 +30,80 @@ function buildVisitText(baby, range) {
   return lines.join('\n')
 }
 
-function agoText(ts, now) {
-  const min = Math.max(0, Math.round((Number(now) - Number(ts)) / 60000))
-  if (min < 1) return '刚刚'
-  if (min < 60) return min + '分钟前'
-  const h = Math.floor(min / 60)
-  const m = min % 60
-  if (!m) return h + '小时前'
-  return h + '小时' + m + '分前'
+function dayHint(ts, now) {
+  const today = dayKey(now)
+  const day = dayKey(ts)
+  if (day === today) return '今天'
+  if (day === addDays(today, -1)) return parts(ts).hh >= 18 ? '昨晚' : '昨天'
+  const { y, m, d } = parts(ts)
+  return (y === parts(now).y ? '' : y + '年') + m + '月' + d + '日'
 }
 
-function sinceList(records, now) {
+function agoText(ts, now) {
+  const minutes = Math.floor((now - ts) / 60000)
+  if (!minutes) return '刚刚'
+  if (minutes >= 1440) return Math.floor(minutes / 1440) + ' 天前'
+  return durationText(minutes) + '前'
+}
+
+function handoffDetail(type, p) {
+  if (type === 'sleep') return '睡了 ' + durationText(p.durationMin)
+  if (type === 'diaper') return p.pee && p.poop ? '小便和大便' : p.pee ? '小便' : '大便'
+  const milk = []
+  if (p.formulaMl) milk.push('配方奶 ' + p.formulaMl + ' 毫升')
+  if (p.bottleBreastMl) milk.push('瓶喂母乳 ' + p.bottleBreastMl + ' 毫升')
+  const nursing = Number(p.leftMin || 0) + Number(p.rightMin || 0)
+  if (nursing) milk.push('亲喂 ' + nursing + ' 分钟')
+  return milk.join('、')
+}
+
+function sinceList(records, now, stage) {
   const latest = {}
   ;(records || []).forEach((rec) => {
-    let ts = rec.happenedAt
-    if (rec.type === 'sleep' && rec.payload && rec.payload.endAt) ts = rec.payload.endAt
-    if (!latest[rec.type] || ts > latest[rec.type].ts) latest[rec.type] = { ts, rec }
+    const ts = rec.type === 'sleep' ? rec.payload.endAt : rec.happenedAt
+    if (ts > 0 && ts <= now && (!latest[rec.type] || ts > latest[rec.type].ts)) latest[rec.type] = { ts, rec }
   })
+  const labels = { feed: '喂奶', diaper: '换尿布', sleep: '睡醒' }
+  const types = stage === 'preschool' ? ['sleep'] : ['feed', 'diaper', 'sleep']
+  return types.map((type) => {
+    const row = { type, label: labels[type] }
+    if (!latest[type]) return row
+    const { rec, ts } = latest[type]
+    return Object.assign(row, {
+      id: rec._id, day: dayHint(ts, now), clock: timeKey(ts), ago: agoText(ts, now),
+      member: rec.memberName ? rec.memberName + '记的' : '',
+      detail: handoffDetail(type, rec.payload || {})
+    })
+  })
+}
+
+function bottleId(records) {
+  const feed = (records || []).find((r) => r.type === 'feed')
+  const p = feed && feed.payload
+  return p && (p.bottleBreastMl || p.formulaMl) ? feed._id : ''
+}
+
+function summaryRows(summary, records, stage) {
   const rows = []
-  if (latest.feed) {
-    rows.push({
-      label: '上次喂奶',
-      text: agoText(latest.feed.ts, now),
-      icon: 'feed',
-      tone: 'feed',
-      type: 'feed',
-      id: latest.feed.rec._id,
-      canRepeat: true
+  if (stage !== 'preschool' || summary.feedCount) {
+    const milk = Number(summary.formulaMl || 0) + Number(summary.bottleBreastMl || 0)
+    const detail = summary.breastMin ? '亲喂 ' + summary.breastMin + ' 分钟' : ''
+    rows.push({ label: '喂奶', value: summary.feedCount + ' 次', detail })
+    if (milk) rows.push({
+      label: '瓶喂奶量', value: milk + ' 毫升',
+      detail: '瓶喂母乳 ' + summary.bottleBreastMl + ' 毫升，配方奶 ' + summary.formulaMl + ' 毫升'
     })
   }
-  if (latest.diaper) {
+  if (stage !== 'preschool' || summary.diaperCount) {
     rows.push({
-      label: '上次换尿布',
-      text: agoText(latest.diaper.ts, now),
-      icon: 'diaper',
-      tone: 'diaper',
-      type: 'diaper',
-      id: latest.diaper.rec._id,
-      canRepeat: true
+      label: '换尿布', value: summary.diaperCount + ' 次',
+      detail: summary.diaperCount ? '小便 ' + summary.peeCount + ' 次，大便 ' + summary.poopCount + ' 次' : ''
     })
   }
-  if (latest.sleep) {
-    rows.push({
-      label: '上次睡醒',
-      text: agoText(latest.sleep.ts, now),
-      icon: 'sleep',
-      tone: 'sleep',
-      type: 'sleep',
-      canRepeat: false
-    })
-  }
+  rows.push({ label: '睡眠', value: durationText(summary.sleepMin), detail: '按入睡日期统计' })
+  if (summary.medTotal) rows.push({ label: '用药', value: '已吃 ' + summary.medTaken + ' / ' + summary.medTotal + ' 顿' })
+  const temps = (records || []).filter((r) => r.type === 'temp')
+  if (temps.length) rows.push({ label: '最近体温', value: temps[temps.length - 1].payload.celsius + ' ℃', detail: '共测了 ' + temps.length + ' 次' })
   return rows
 }
 
@@ -100,15 +124,21 @@ function ledgerRows(records, doses) {
     })
   })
   ;(doses || []).forEach((dose) => {
+    if (dose.status === 'pending') return
+    const taken = dose.status === 'taken'
+    const ts = taken && dose.takenAt ? dose.takenAt : dose.planAt
+    const actual = taken && dose.actualAmount != null ? dose.actualAmount + ' ' + dose.doseUnit : dose.planDoseText
+    const plan = taken && dose.takenAt !== dose.planAt ? '计划 ' + dose.slotTime : ''
     rows.push({
       key: 'dose-' + dose._id,
       kind: 'dose',
-      sortAt: dose.planAt || 0,
-      timeText: dose.slotTime || timeKey(dose.planAt),
+      sortAt: ts,
+      timeText: timeKey(ts),
+      dayHint: dose.day && dayKey(ts) !== dose.day ? dayHint(ts, dose.planAt) : '',
       icon: 'med',
       tone: 'med',
-      text: (dose.name || '用药') + ' ' + (dose.planDoseText || ''),
-      memberName: statusText(dose.status),
+      text: (dose.name || '用药') + (taken ? ' ' + actual : '') + ' · ' + statusText(dose.status),
+      memberName: [plan, dose.memberName ? dose.memberName + '记的' : ''].filter(Boolean).join(' · '),
       id: dose._id,
       type: ''
     })
@@ -147,4 +177,4 @@ function groupDoses(doses) {
   return { groups, nextGroup }
 }
 
-module.exports = { statusText, buildVisitText, milkView, groupDoses, sinceList, agoText, ledgerRows }
+module.exports = { statusText, buildVisitText, milkView, groupDoses, ledgerRows, sinceList, summaryRows, bottleId }

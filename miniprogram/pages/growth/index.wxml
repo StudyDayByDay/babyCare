@@ -1,4 +1,5 @@
-<view class="page {{elder ? 'elder' : ''}} {{settled ? 'settled' : ''}}">
+<wxs module="cal" src="../../utils/calendar.wxs" />
+<view class="page {{elder ? 'elder' : ''}} {{night ? 'night' : ''}}">
   <block wx:if="{{loading}}">
     <view class="skeleton-card">
       <view class="skeleton-line w-40"></view>
@@ -56,7 +57,7 @@
       <view class="field">
         <text class="label">量的是哪一天</text>
         <picker mode="date" value="{{day}}" bindchange="onDay">
-          <view class="input picker-face">{{day}}<text class="chev">›</text></view>
+          <view class="input picker-face">{{cal.date(day, true)}}<text class="chev">›</text></view>
         </picker>
       </view>
       <view class="field">

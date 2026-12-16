@@ -12,6 +12,8 @@ Page({
     inviteCode: '',
     isOwner: false,
     members: [],
+    roles: ['妈妈', '爸爸', '奶奶', '爷爷', '外婆', '外公', '月嫂', '其他'],
+    roleName: '',
     code: ''
   },
   onShow() {
@@ -27,6 +29,7 @@ Page({
       this.setData({
         inviteCode: data.family.inviteCode,
         isOwner: data.family.isOwner,
+        canJoin: !data.babies.length,
         pageError: ''
       })
       return api.listMembers()
@@ -72,17 +75,25 @@ Page({
   onCode(e) {
     this.setData({ code: e.detail.value, joinError: '' })
   },
+  selectRole(e) {
+    this.setData({ roleName: e.currentTarget.dataset.role, joinError: '' })
+  },
   join() {
     if (this.busy) return
+    if (!this.data.roleName) return this.toast('请先选一下你是宝宝的谁')
     const code = String(this.data.code || '').trim()
     if (!/^\d{6}$/.test(code)) {
       this.setData({ joinError: '输入 6 位数字邀请码' })
       return
     }
     this.busy = true
-    api.joinFamily({ inviteCode: code }).then((data) => {
+    api.joinFamily({ inviteCode: code, roleName: this.data.roleName }).then((data) => {
       session.apply(data)
       this.busy = false
+      if (data.babies.length > 1) {
+        wx.switchTab({ url: '/pages/mine/index', success: () => this.toast('请选择要记录的宝宝') })
+        return
+      }
       this.ok('已加入')
       this.backAfter(600)
     }).catch((err) => {

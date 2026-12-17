@@ -3,7 +3,7 @@ const session = require('../services/session.js')
 const { dayKey, timeKey, dayNumber, prettyDay, stageOf } = require('../utils/date.js')
 const { recordActions, hiddenCareActions } = require('../utils/stage.js')
 const { openAction } = require('../utils/nav.js')
-const { ledgerRows, sinceList, summaryRows, bottleId } = require('../utils/view.js')
+const { ledgerRows, homeTiles, sinceList, summaryRows, bottleId } = require('../utils/view.js')
 const { describeDaily } = require('../pages/today/dailyText.js')
 
 // 今天与记录共用同一份快照。新的日期和数据必须一起显示。
@@ -11,7 +11,7 @@ module.exports = Behavior({
   data: {
     loading: true, refreshing: false, needBaby: false, baby: null,
     day: '', isToday: true, pretty: '', quick: [], extraActions: [],
-    ledger: [], totals: [], dailyText: '', medHint: '', syncError: ''
+    ledger: [], totals: [], homeTiles: [], dailyText: '', medHint: '', syncError: ''
   },
   methods: {
     async loadDay(day, home, resetSession) {
@@ -40,6 +40,7 @@ module.exports = Behavior({
         const latest = data.latest || data.records.slice().reverse()
         const now = Date.now()
         const ledger = ledgerRows(data.records, data.doses)
+        const totals = summaryRows(data.summary, data.records, stage)
         const pending = data.doses.filter((d) => d.status === 'pending')
         const first = pending[0]
         const medHint = first
@@ -53,8 +54,9 @@ module.exports = Behavior({
           pretty: (day.slice(0, 4) === dayKey().slice(0, 4) ? '' : day.slice(0, 4) + '年') + prettyDay(day),
           dayNo: dayNumber(baby.birthday, day),
           quick: actions.slice(0, 4), extraActions: actions.slice(4).concat(hiddenCareActions(stage)),
-          totals: summaryRows(data.summary, data.records, stage),
-          ledger: home ? ledger.slice(0, 5) : ledger, dailyText: describeDaily(data.daily),
+          totals,
+          homeTiles: homeTiles(totals, data.summary, stage),
+          ledger: home ? ledger.slice(0, 3) : ledger, dailyText: home ? '' : describeDaily(data.daily),
           medHint,
           medName: first ? first.name + (pending.some(d => d.slotTime === first.slotTime && d.medicationId !== first.medicationId) ? ' 等' : '') : '',
           since: home ? sinceList(latest, now, stage) : [],

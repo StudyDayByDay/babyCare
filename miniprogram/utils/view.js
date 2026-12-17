@@ -39,11 +39,18 @@ function dayHint(ts, now) {
   return (y === parts(now).y ? '' : y + '年') + m + '月' + d + '日'
 }
 
-function agoText(ts, now) {
-  const minutes = Math.floor((now - ts) / 60000)
-  if (!minutes) return '刚刚'
-  if (minutes >= 1440) return Math.floor(minutes / 1440) + ' 天前'
-  return durationText(minutes) + '前'
+// 「最近一次」只写一种时间说法，不再同时摆日期、时刻和多久前。
+function handoffWhen(ts, now) {
+  const day = dayKey(ts)
+  const today = dayKey(now)
+  if (day === today) {
+    const minutes = Math.floor((now - ts) / 60000)
+    if (minutes < 5) return '刚刚'
+    return durationText(minutes) + '前'
+  }
+  if (day === addDays(today, -1)) return '昨天 ' + timeKey(ts)
+  const { y, m, d } = parts(ts)
+  return (y === parts(now).y ? '' : y + '年') + m + '月' + d + '日 ' + timeKey(ts)
 }
 
 function handoffDetail(type, p) {
@@ -70,8 +77,8 @@ function sinceList(records, now, stage) {
     if (!latest[type]) return row
     const { rec, ts } = latest[type]
     return Object.assign(row, {
-      id: rec._id, day: dayHint(ts, now), clock: timeKey(ts), ago: agoText(ts, now),
-      member: rec.memberName ? rec.memberName + '记的' : '',
+      id: rec._id, when: handoffWhen(ts, now),
+      member: rec.memberName || '',
       detail: handoffDetail(type, rec.payload || {})
     })
   })
@@ -105,6 +112,52 @@ function summaryRows(summary, records, stage) {
   const temps = (records || []).filter((r) => r.type === 'temp')
   if (temps.length) rows.push({ label: '最近体温', value: temps[temps.length - 1].payload.celsius + ' ℃', detail: '共测了 ' + temps.length + ' 次' })
   return rows
+}
+
+// 拆成独立小段，窄方块里整段换行，不会把「配方 180 毫升」从中间折断。
+function homeTileDetail(label, summary) {
+  if (label === '喂奶') {
+    if (summary.breastMin) return ['亲喂 ' + summary.breastMin + ' 分钟']
+    return summary.feedCount ? ['都是瓶喂'] : []
+  }
+  if (label === '瓶喂奶量') {
+    const parts = []
+    if (summary.bottleBreastMl) parts.push('母乳 ' + summary.bottleBreastMl + ' 毫升')
+    if (summary.formulaMl) parts.push('配方 ' + summary.formulaMl + ' 毫升')
+    return parts
+  }
+  if (label === '换尿布') {
+    const parts = []
+    if (summary.peeCount) parts.push('小便 ' + summary.peeCount + ' 次')
+    if (summary.poopCount) parts.push('大便 ' + summary.poopCount + ' 次')
+    return parts
+  }
+  return []
+}
+
+// 首页总览固定四块两行，0 也保留，方便一眼确认今天还什么都没做；
+// 拆分写成独立小段：亲喂多久、母乳/配方各多少、大小便各几次。
+function homeTiles(totals, summary, stage) {
+  const s = summary || {}
+  let rows
+  if (stage === 'preschool') {
+    rows = totals
+      .filter((row) => row.label !== '用药' && row.label !== '最近体温' && !/^0(\D|$)/.test(row.value))
+      .slice(0, 4)
+  } else {
+    const milk = Number(s.formulaMl || 0) + Number(s.bottleBreastMl || 0)
+    rows = [
+      { label: '喂奶', value: Number(s.feedCount || 0) + ' 次' },
+      { label: '瓶喂奶量', value: milk + ' 毫升' },
+      { label: '换尿布', value: Number(s.diaperCount || 0) + ' 次' },
+      { label: '睡眠', value: durationText(s.sleepMin || 0) }
+    ]
+  }
+  return rows.map((row) => ({
+    label: row.label,
+    value: row.value,
+    detail: homeTileDetail(row.label, s)
+  }))
 }
 
 function ledgerRows(records, doses) {
@@ -177,4 +230,4 @@ function groupDoses(doses) {
   return { groups, nextGroup }
 }
 
-module.exports = { statusText, buildVisitText, milkView, groupDoses, ledgerRows, sinceList, summaryRows, bottleId }
+module.exports = { statusText, buildVisitText, milkView, groupDoses, ledgerRows, homeTiles, sinceList, handoffWhen, summaryRows, bottleId }

@@ -37,28 +37,27 @@
 </template>
 
 <template name="ledger">
-  <view class="card day-flow">
-    <view class="card-head">
-      <view class="card-title">{{home ? '今天的记录' : '按时间看'}}</view>
-      <view wx:if="{{home}}" class="link" bindtap="goRecord" hover-class="is-pressed">查看全部 ›</view>
-      <text wx:else class="caption">点记录可修改</text>
+  <view class="{{home ? 'day-list' : 'card day-flow'}}">
+    <view wx:if="{{!home}}" class="card-head">
+      <view class="card-title">按时间看</view>
+      <text class="caption">点记录可修改</text>
     </view>
-    <view class="list-row" wx:if="{{dailyText}}" bindtap="onAction" data-key="daily" hover-class="is-pressed">
+    <view class="list-row" wx:if="{{!home && dailyText}}" bindtap="onAction" data-key="daily" hover-class="is-pressed">
       <text class="grow">护理：{{dailyText}}</text><text class="chev">›</text>
     </view>
-    <view wx:if="{{!ledger.length && !dailyText}}" class="caption mt-2">还没有记录。{{isToday ? '从「记一笔」开始吧。' : '可以在下方补记。'}}</view>
-    <view class="timeline-row" wx:for="{{ledger}}" wx:key="key"
+    <view wx:if="{{!home && !ledger.length && !dailyText}}" class="caption mt-2">还没有记录。{{isToday ? '从「记一笔」开始吧。' : '可以在下方补记。'}}</view>
+    <view class="timeline-row {{home ? 'compact' : ''}}" wx:for="{{ledger}}" wx:key="key"
       data-kind="{{item.kind}}" data-id="{{item.id}}" data-type="{{item.type}}"
       bindtap="openLine" hover-class="is-pressed" aria-role="button">
       <view class="timeline-clock">
-        <view class="caption" wx:if="{{item.dayHint}}">{{item.dayHint}}</view>{{item.timeText}}
+        <view class="caption" wx:if="{{item.dayHint && !home}}">{{item.dayHint}}</view>{{item.timeText}}
       </view>
       <view class="bubble sm tone-{{item.tone}}"><icon name="{{item.icon}}" size="{{36}}" elder="{{elder}}" /></view>
       <view class="timeline-body">
         <view class="timeline-title">{{item.text}}</view>
-        <view class="timeline-meta" wx:if="{{item.memberName}}">{{item.memberName}}{{item.kind === 'dose' ? '' : '记的'}}</view>
+        <view class="timeline-meta" wx:if="{{!home && item.memberName}}">{{item.memberName}}{{item.kind === 'dose' ? '' : '记的'}}</view>
       </view>
-      <text class="timeline-chev">›</text>
+      <text wx:if="{{!home}}" class="timeline-chev">›</text>
     </view>
   </view>
 </template>

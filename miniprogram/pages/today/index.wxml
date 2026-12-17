@@ -40,37 +40,47 @@
     <view class="form-alert" wx:if="{{syncError}}">{{syncError}}</view>
     <view class="card handoff">
       <view class="card-head">
-        <view class="card-title">{{todayOnly ? '今天最近一次' : '最近一次'}}</view>
-        <view class="link" bindtap="refresh" hover-class="is-pressed" aria-role="button">
-          <text class="caption">{{syncTime}} 同步</text>
-          <text class="ml-2">{{refreshing ? '同步中' : '刷新'}}</text>
-        </view>
+        <view class="card-title">最近一次</view>
       </view>
       <view class="handoff-row" wx:for="{{since}}" wx:key="type">
         <view class="bubble tone-{{item.type}}"><icon name="{{item.type}}" size="{{44}}" elder="{{elder}}" /></view>
-        <view class="grow">
-          <view class="handoff-main">
-            <text class="heading">{{item.label}}</text>
-            <text wx:if="{{item.id}}" class="caption">{{item.member}}</text>
+        <view class="grow handoff-body">
+          <view class="handoff-label">
+            <text>{{item.label}}</text>
+            <text wx:if="{{item.id && item.member}}" class="handoff-member">· {{item.member}}</text>
           </view>
           <view wx:if="{{item.id}}" class="handoff-detail">{{item.detail}}</view>
         </view>
-        <view wx:if="{{item.id}}" class="handoff-time">
-          <view class="handoff-clock"><text class="sub">{{item.day}}</text><text class="title num">{{item.clock}}</text></view>
-          <view class="sub">{{item.ago}}</view>
-        </view>
-        <text wx:else class="caption">{{todayOnly ? '今天还没记' : '还没记过'}}</text>
+        <text class="handoff-when">{{item.id ? item.when : '还没记'}}</text>
       </view>
     </view>
     <template is="medication" data="{{medHint, medName, elder}}" />
     <view class="day-actions">
-      <view class="card-head">
-        <view class="card-title">记一笔</view>
-        <view class="link" bindtap="goMore" hover-class="is-pressed">更多记录 ›</view>
-      </view>
       <template is="actions" data="{{quick, elder}}" />
+      <view class="home-more" bindtap="goMore" hover-class="is-pressed" aria-role="button">
+        <text>更多记录</text><text class="chev">›</text>
+      </view>
     </view>
-    <template is="ledger" data="{{ledger, elder, dailyText, isToday, home: true}}" />
-    <template is="summary" data="{{totals, isToday}}" />
+    <view class="card today-card">
+      <view class="card-head">
+        <view class="card-title">今天</view>
+        <view class="link" bindtap="goRecord" hover-class="is-pressed" aria-role="button">查看全部 ›</view>
+      </view>
+      <block wx:if="{{ledger.length}}">
+        <view class="home-tiles" wx:if="{{homeTiles.length}}">
+          <view class="home-tile" wx:for="{{homeTiles}}" wx:key="label">
+            <text class="caption">{{item.label}}</text>
+            <text class="home-tile-value num">{{item.value}}</text>
+            <view wx:if="{{item.detail.length}}" class="home-tile-detail">
+              <text class="home-tile-part" wx:for="{{item.detail}}" wx:for-item="part" wx:key="*this">{{part}}</text>
+            </view>
+          </view>
+        </view>
+        <view class="divider" wx:if="{{homeTiles.length}}"></view>
+        <template is="ledger" data="{{ledger, elder, home: true}}" />
+      </block>
+      <view wx:else class="home-empty">今天还没有记录</view>
+    </view>
+    <view class="sync-note">{{refreshing ? '同步中' : syncTime + ' 更新'}} · 下拉刷新</view>
   </block>
 </view>

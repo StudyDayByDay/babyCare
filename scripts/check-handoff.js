@@ -4,7 +4,7 @@ const { toTs } = require('../cloudfunctions/babyApi/lib/date')
 const { saveDaily, saveRecord, deleteRecord } = require('../cloudfunctions/babyApi/lib/records')
 const { getDay } = require('../cloudfunctions/babyApi/lib/stats')
 const { markDose } = require('../cloudfunctions/babyApi/lib/meds')
-const { sinceList, ledgerRows, summaryRows, bottleId } = require('../miniprogram/utils/view')
+const { sinceList, handoffWhen, ledgerRows, homeTiles, summaryRows, bottleId } = require('../miniprogram/utils/view')
 
 // 覆盖本例用到的查询、唯一主键和带条件的原子更新，隔离并发测试。
 function memoryDb(tables) {
@@ -89,11 +89,17 @@ async function run() {
   assert.equal((await getDay(dad, { babyId, day: yesterday })).summary.sleepMin, 500)
   const rows = sinceList(data.latest, now, 'infant')
   assert.deepEqual(rows.map((r) => r.detail), ['配方奶 120 毫升', '小便和大便', '睡了 8小时20分'])
-  assert.equal(rows[0].day, '昨晚')
-  assert.equal(rows[2].clock, '06:20')
+  assert.deepEqual(rows.map((r) => r.when), ['昨天 23:50', '55分钟前', '1小时5分前'])
+  assert.equal(handoffWhen(toTs('2026-12-14', '21:05'), now), '12月14日 21:05')
+  assert.equal(handoffWhen(toTs('2025-12-15', '21:05'), now), '2025年12月15日 21:05')
   assert.equal(bottleId(data.latest), original._id)
   assert.equal(sinceList(data.latest, now, 'preschool').length, 1)
   assert.equal(summaryRows({ ...data.summary, formulaMl: 1090, bottleBreastMl: 120 }, [])[1].value, '1210 毫升')
+  const split = { ...data.summary, feedCount: 3, formulaMl: 200, bottleBreastMl: 50, breastMin: 15, peeCount: 2, poopCount: 1 }
+  assert.deepEqual(homeTiles(summaryRows(split, [], 'infant'), split, 'infant').map((t) => t.detail), [
+    ['亲喂 15 分钟'], ['母乳 50 毫升', '配方 200 毫升'], ['小便 2 次', '大便 1 次'], []
+  ])
+  assert.equal(homeTiles([], { feedCount: 2, diaperCount: 1 }, 'infant').length, 4)
   await saveRecord(gran, { ...feed, ...original, payload: { formulaMl: 100 } })
   assert.equal((await today()).latest[0].memberName, '爸爸')
   await deleteRecord(gran, { babyId, ...original })

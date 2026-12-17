@@ -94,8 +94,8 @@ function presentDose(dose, name) {
     doseUnit: dose.doseUnit,
     status: dose.status,
     version: doseVersion(dose),
-    takenAt: dose.takenAt || null,
-    actualAmount: dose.actualAmount == null ? null : dose.actualAmount,
+    takenAt: dose.status === 'taken' ? (dose.takenAt || null) : null,
+    actualAmount: dose.status === 'taken' && dose.actualAmount != null ? dose.actualAmount : null,
     note: dose.note || '',
     memberName: dose.memberName || '',
     planDoseText: doseLabel(dose.doseAmount, dose.doseUnit)
@@ -297,9 +297,32 @@ async function markDose(ctx, data) {
     throw doseConflict()
   }
   const status = data.status || 'taken'
-  if (status !== 'taken' && status !== 'skipped') throw fail('请核对用药状态')
+  if (status !== 'taken' && status !== 'skipped' && status !== 'pending') throw fail('请核对用药状态')
   const patch = { updatedAt: Math.max(ctx.now, version + 1) }
-  if (dose.status === 'taken') {
+  if (status === 'pending') {
+    if (dose.status === 'pending') throw doseConflict()
+    // 按需用药没有计划这一顿，误记时直接删掉；按顿安排的药回到待核对。
+    let med = null
+    try {
+      med = (await ctx.db.collection('medications').doc(dose.medicationId).get()).data
+    } catch (e) {
+      med = null
+    }
+    if (med && med.frequencyType === 'asNeeded') {
+      const removed = await doses.where(Object.assign({}, where, {
+        status: dose.status,
+        updatedAt: dose.updatedAt === undefined ? ctx._.exists(false) : dose.updatedAt
+      })).remove()
+      if (!removed.stats || removed.stats.removed !== 1) throw doseConflict()
+      return { ok: true }
+    }
+    patch.status = 'pending'
+    patch.takenAt = 0
+    patch.actualAmount = 0
+    patch.memberId = ''
+    patch.memberName = ''
+    patch.note = ''
+  } else if (dose.status === 'taken') {
     // 已吃只改数量，旧记录缺失的时间和署名也不补猜。
     if (status !== 'taken' || data.actualAmount == null) throw doseConflict()
     patch.actualAmount = actualAmount(data.actualAmount)

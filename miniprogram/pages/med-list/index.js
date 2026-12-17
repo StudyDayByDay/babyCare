@@ -11,11 +11,13 @@ const SHEET_PENDING = [
   { key: 'skip', label: '记成没吃', hint: '会算作未吃，之后可以改回来', tone: 'danger' }
 ]
 const SHEET_TAKEN = [
-  { key: 'amount', label: '数量不对，改数量' }
+  { key: 'amount', label: '数量不对，改数量' },
+  { key: 'reset', label: '删除这条记录', hint: '误点了就删掉，这一顿回到待核对', tone: 'danger' }
 ]
 const SHEET_SKIPPED = [
   { key: 'taken', label: '改成吃了', hint: '按计划时间补记' },
-  { key: 'amount', label: '改数量再记已吃' }
+  { key: 'amount', label: '改数量再记已吃' },
+  { key: 'reset', label: '删除这条记录', hint: '删掉后回到待核对', tone: 'danger' }
 ]
 
 function spanText(days) {
@@ -150,7 +152,7 @@ Page({
     if (!id || this.busy) return
     this.saveDose(this.findDose(id), { status: 'taken', when })
   },
-  async saveDose(dose, change) {
+  async saveDose(dose, change, doneText) {
     if (!dose || this.busy) return
     this.busy = true
     try {
@@ -159,7 +161,7 @@ Page({
         expectedStatus: dose.status, expectedVersion: dose.version
       }, change))
       await this.reload()
-      if (!this.data.pageError) this.ok('已记下')
+      if (!this.data.pageError) this.ok(doneText || '已记下')
     } catch (err) {
       if (err.code === 'CONFLICT') {
         await this.reload()
@@ -192,7 +194,23 @@ Page({
     if (key === 'plan') this.markTakenById(id, 'plan')
     else if (key === 'taken') this.markTakenById(id, 'plan')
     else if (key === 'skip') this.skipDose(id)
+    else if (key === 'reset') this.resetDose(id)
     else if (key === 'amount') this.startEditById(id)
+  },
+  resetDose(id) {
+    if (this.busy) return
+    const dose = this.findDose(id)
+    if (!dose) return
+    wx.showModal({
+      title: '删除这条记录？',
+      content: this.data.dayPretty + ' ' + dose.slotTime + ' 的' + dose.name + '，已记的用量和时间会删掉，可以重新记录。',
+      confirmText: '删除',
+      confirmColor: theme.danger,
+      success: (res) => {
+        if (!res.confirm) return
+        this.saveDose(dose, { status: 'pending' }, '已删除')
+      }
+    })
   },
   skipDose(id) {
     if (this.busy) return

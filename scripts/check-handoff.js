@@ -43,6 +43,11 @@ function memoryDb(tables) {
         rows.forEach((row) => Object.assign(row, data))
         return { stats: { updated: rows.length } }
       },
+      async remove() {
+        const rows = table.filter(matches)
+        rows.forEach((row) => table.splice(table.indexOf(row), 1))
+        return { stats: { removed: rows.length } }
+      },
       doc(_id) {
         const find = () => table.findIndex((row) => row._id === _id)
         return {
@@ -129,6 +134,24 @@ async function run() {
   const line = ledgerRows([], (await today()).doses)[0]
   assert.equal(line.timeText, '07:25')
   assert.ok(line.text.includes('1 滴') && line.memberName.includes(author))
+
+  // 误点已吃可以删掉记录：按顿安排的回到待核对，按需用药直接移除。
+  const undo = { babyId, _id: dose._id, expectedStatus: 'taken', expectedVersion: dose.updatedAt, status: 'pending' }
+  await markDose({ ...gran, now: now + 120000 }, undo)
+  assert.equal(dose.status, 'pending')
+  assert.equal(dose.takenAt, 0)
+  assert.equal(dose.memberName, '')
+  assert.equal(ledgerRows([], (await today()).doses).length, 0)
+  assert.equal((await today()).doses.find((d) => d._id === dose._id).status, 'pending')
+  tables.medications.push({ _id: 'prn-med', babyId, familyId, status: 'active', frequencyType: 'asNeeded', doseAmount: 1, doseUnit: '滴' })
+  tables.medDoses.push({
+    _id: 'prn-dose', babyId, familyId, medicationId: 'prn-med', day, planAt: now, slotTime: '07:25',
+    status: 'taken', doseAmount: 1, doseUnit: '滴', actualAmount: 1, takenAt: now, updatedAt: now
+  })
+  await markDose({ ...gran, now: now + 180000 }, {
+    babyId, _id: 'prn-dose', expectedStatus: 'taken', expectedVersion: now, status: 'pending'
+  })
+  assert.equal(tables.medDoses.some((d) => d._id === 'prn-dose'), false)
   console.log('handoff ok: 跨夜、补改删除、多宝宝、双人护理与用药')
 }
 

@@ -99,7 +99,7 @@
             data-amount="{{dose.doseAmount}}"
             bindtap="openSheet"
             aria-label="更多操作"
-          >{{dose.status === 'taken' ? '改数量' : '更正记录'}}</button>
+          >{{dose.status === 'taken' ? '修改' : '更正记录'}}</button>
         </view>
         <view wx:if="{{editId === dose._id}}" class="dose-edit mt-2">
           <stepper

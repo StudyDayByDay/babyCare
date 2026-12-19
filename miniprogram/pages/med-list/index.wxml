@@ -99,7 +99,7 @@
             data-amount="{{dose.doseAmount}}"
             bindtap="openSheet"
             aria-label="更多操作"
-          >{{dose.status === 'taken' ? '修改' : '更正记录'}}</button>
+          >{{dose.status === 'taken' ? '修改数量或时间' : '更正记录'}}</button>
         </view>
         <view wx:if="{{editId === dose._id}}" class="dose-edit mt-2">
           <stepper
@@ -111,9 +111,18 @@
             unit="{{dose.doseUnit}}"
             bind:change="onEditAmount"
           />
+          <view class="caption mt-2">用药日期和时间</view>
+          <view class="dose-time-grid mt-1">
+            <picker mode="date" value="{{editDay}}" end="{{today}}" bindchange="onEditDay">
+              <view class="input picker-face">{{editDay}}<text class="chev">›</text></view>
+            </picker>
+            <picker mode="time" value="{{editTime}}" bindchange="onEditTime">
+              <view class="input picker-face">{{editTime}}<text class="chev">›</text></view>
+            </picker>
+          </view>
           <view class="pair mt-2">
             <button class="btn btn-secondary" hover-class="is-pressed" bindtap="cancelEdit">取消</button>
-            <button class="btn btn-primary" hover-class="is-pressed" bindtap="confirmAmount">{{dose.status === 'taken' ? '保存数量' : '记为已吃'}}</button>
+            <button class="btn btn-primary" hover-class="is-pressed" bindtap="confirmAmount">{{dose.status === 'taken' ? '保存' : '记为已吃'}}</button>
           </view>
         </view>
       </view>

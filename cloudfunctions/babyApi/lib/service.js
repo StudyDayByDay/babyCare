@@ -85,6 +85,7 @@ function presentSession(ctx, babies) {
       roleName: ctx.member.roleName || '妈妈',
       displayName: ctx.member.displayName || '',
       elderMode: !!ctx.member.elderMode,
+      autoNight: ctx.member.autoNight !== false,
       label: memberLabel(ctx.member)
     },
     family: {
@@ -157,6 +158,7 @@ async function updateMember(ctx, data) {
     elderMode: !!data.elderMode,
     updatedAt: ctx.now
   })
+  if (typeof data.autoNight === 'boolean') patch.autoNight = data.autoNight
   await ctx.db.collection('familyMembers').doc(ctx.member._id).update({ data: patch })
   ctx.member = Object.assign({}, ctx.member, patch)
   return presentSession(ctx, await babiesOf(ctx))

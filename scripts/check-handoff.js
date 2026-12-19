@@ -143,15 +143,20 @@ async function run() {
   assert.equal(dose.memberName, '')
   assert.equal(ledgerRows([], (await today()).doses).length, 0)
   assert.equal((await today()).doses.find((d) => d._id === dose._id).status, 'pending')
-  tables.medications.push({ _id: 'prn-med', babyId, familyId, status: 'active', frequencyType: 'asNeeded', doseAmount: 1, doseUnit: '滴' })
-  tables.medDoses.push({
-    _id: 'prn-dose', babyId, familyId, medicationId: 'prn-med', day, planAt: now, slotTime: '07:25',
-    status: 'taken', doseAmount: 1, doseUnit: '滴', actualAmount: 1, takenAt: now, updatedAt: now
+  // 改实际用药时间：允许改到不晚于现在的时间，晚于现在拒绝。
+  await markDose({ ...gran, now: now + 240000 }, {
+    babyId, _id: dose._id, expectedStatus: 'pending', expectedVersion: dose.updatedAt, status: 'taken', actualAmount: 1, takenAt: toTs(day, '07:10')
   })
-  await markDose({ ...gran, now: now + 180000 }, {
-    babyId, _id: 'prn-dose', expectedStatus: 'taken', expectedVersion: now, status: 'pending'
+  assert.equal(dose.status, 'taken')
+  assert.equal(dose.takenAt, toTs(day, '07:10'))
+  await assert.rejects(markDose({ ...gran, now: now + 240000 }, {
+    babyId, _id: dose._id, expectedStatus: 'taken', expectedVersion: dose.updatedAt, status: 'taken', actualAmount: 1, takenAt: now + 3600000
+  }), /晚于现在/)
+  await markDose({ ...gran, now: now + 300000 }, {
+    babyId, _id: dose._id, expectedStatus: 'taken', expectedVersion: dose.updatedAt, status: 'taken', actualAmount: 2, takenAt: toTs(day, '07:15')
   })
-  assert.equal(tables.medDoses.some((d) => d._id === 'prn-dose'), false)
+  assert.equal(dose.actualAmount, 2)
+  assert.equal(dose.takenAt, toTs(day, '07:15'))
   console.log('handoff ok: 跨夜、补改删除、多宝宝、双人护理与用药')
 }
 

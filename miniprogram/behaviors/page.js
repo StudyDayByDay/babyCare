@@ -7,6 +7,14 @@ function isNight() {
   return hour >= 21 || hour < 6
 }
 
+// 每个人可以关掉夜间自动深色；没登录或旧数据默认自动切换。
+function autoNightEnabled() {
+  const app = typeof getApp === 'function' ? getApp() : null
+  if (app && app.globalData && typeof app.globalData.autoNight === 'boolean') return app.globalData.autoNight
+  const member = app && app.globalData && app.globalData.session && app.globalData.session.member
+  return !member || member.autoNight !== false
+}
+
 const SHARE_TITLE = '宝宝帮记，一起记宝宝的一天'
 const SHARE_PATH = '/pages/today/index'
 const SHARE_IMAGE = '/images/share-cover.png'
@@ -31,7 +39,7 @@ module.exports = Behavior({
   },
   methods: {
     syncTheme() {
-      const night = isNight()
+      const night = autoNightEnabled() && isNight()
       if (this.appliedNight === night) return
       this.appliedNight = night
       const bg = night ? theme.night.bg : theme.bg
@@ -45,6 +53,7 @@ module.exports = Behavior({
       this.syncTheme()
       return session.ensure().then((data) => {
         const elder = !!(data.member && data.member.elderMode)
+        this.syncTheme()
         this.setData({ elder, ready: true, pageError: '' })
         return data
       })

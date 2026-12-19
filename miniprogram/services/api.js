@@ -15,6 +15,7 @@ function call(action, data) {
       },
       fail(err) {
         const msg = (err && err.errMsg) || ''
+        console.warn('babyApi 调用失败', action, msg || err)
         if (msg.indexOf('FUNCTION_NOT_FOUND') >= 0 || msg.indexOf('-501000') >= 0) {
           reject(new Error('云函数 babyApi 还没上传'))
         } else if (msg.indexOf('Environment not found') >= 0 || msg.indexOf('-601034') >= 0) {

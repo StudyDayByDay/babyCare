@@ -24,6 +24,7 @@ function apply(data) {
   const app = store()
   app.globalData.session = data
   app.globalData.elder = !!(data.member && data.member.elderMode)
+  app.globalData.autoNight = !(data.member && data.member.autoNight === false)
   return data
 }
 

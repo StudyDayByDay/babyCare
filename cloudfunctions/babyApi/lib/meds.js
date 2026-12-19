@@ -301,21 +301,7 @@ async function markDose(ctx, data) {
   const patch = { updatedAt: Math.max(ctx.now, version + 1) }
   if (status === 'pending') {
     if (dose.status === 'pending') throw doseConflict()
-    // 按需用药没有计划这一顿，误记时直接删掉；按顿安排的药回到待核对。
-    let med = null
-    try {
-      med = (await ctx.db.collection('medications').doc(dose.medicationId).get()).data
-    } catch (e) {
-      med = null
-    }
-    if (med && med.frequencyType === 'asNeeded') {
-      const removed = await doses.where(Object.assign({}, where, {
-        status: dose.status,
-        updatedAt: dose.updatedAt === undefined ? ctx._.exists(false) : dose.updatedAt
-      })).remove()
-      if (!removed.stats || removed.stats.removed !== 1) throw doseConflict()
-      return { ok: true }
-    }
+    // 只清掉这一次的记录，回到待核对；药和疗程本身不动。
     patch.status = 'pending'
     patch.takenAt = 0
     patch.actualAmount = 0
@@ -323,9 +309,14 @@ async function markDose(ctx, data) {
     patch.memberName = ''
     patch.note = ''
   } else if (dose.status === 'taken') {
-    // 已吃只改数量，旧记录缺失的时间和署名也不补猜。
+    // 已吃可以改数量和实际时间，旧记录缺失的署名不补猜。
     if (status !== 'taken' || data.actualAmount == null) throw doseConflict()
     patch.actualAmount = actualAmount(data.actualAmount)
+    if (data.takenAt != null) {
+      const takenAt = Number(data.takenAt)
+      if (!(takenAt > 0) || takenAt > ctx.now) throw fail('实际用药时间不能晚于现在')
+      patch.takenAt = takenAt
+    }
   } else {
     if (status === 'skipped' && dose.status !== 'pending') throw doseConflict()
     patch.status = status

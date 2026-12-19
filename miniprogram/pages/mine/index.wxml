@@ -64,6 +64,14 @@
         <switch checked="{{elder}}" color="{{theme.brandStrong}}" bindchange="onElder" />
       </view>
       <view class="divider"></view>
+      <view class="switch-row">
+        <view class="switch-copy">
+          <view class="heading">夜间自动变深色</view>
+          <view class="caption">晚上 9 点到早上 6 点自动切深色，看不清可以关掉，只影响自己</view>
+        </view>
+        <switch checked="{{autoNight}}" color="{{theme.brandStrong}}" bindchange="onAutoNight" />
+      </view>
+      <view class="divider"></view>
       <view class="field">
         <text class="label">我是</text>
         <picker mode="selector" range="{{roles}}" value="{{roleIndex}}" bindchange="onRole">

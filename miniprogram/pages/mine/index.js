@@ -16,6 +16,7 @@ Page({
     roles: ROLES,
     roleIndex: 0,
     displayName: '',
+    autoNight: true,
     theme,
     templateHint: templateReady ? '' : ' 微信吃药通知还没配置，小程序里仍然能记每一顿。'
   },
@@ -41,6 +42,7 @@ Page({
         roleIndex,
         displayName,
         elder: !!data.member.elderMode,
+        autoNight: !data.member || data.member.autoNight !== false,
         loading: false,
         pageError: ''
       })
@@ -54,10 +56,15 @@ Page({
     return api.updateMember(Object.assign({
       roleName,
       displayName: String(this.data.displayName || '').trim(),
-      elderMode: this.data.elder
+      elderMode: this.data.elder,
+      autoNight: this.data.autoNight
     }, extra)).then((data) => {
       session.apply(data)
-      this.setData({ elder: !!data.member.elderMode })
+      this.setData({
+        elder: !!data.member.elderMode,
+        autoNight: data.member.autoNight !== false
+      })
+      this.syncTheme()
       this.syncTab(3, !!data.member.elderMode)
       return data
     })
@@ -86,6 +93,22 @@ Page({
     }).catch((err) => {
       this.setData({ elder: prev })
       this.syncTab(3, prev)
+      this.fail(err)
+    })
+  },
+  onAutoNight(e) {
+    const autoNight = e.detail.value
+    const prev = this.data.autoNight
+    const app = getApp()
+    this.setData({ autoNight })
+    if (app && app.globalData) app.globalData.autoNight = autoNight
+    this.syncTheme()
+    this.saveMember({ autoNight }).then(() => {
+      this.ok(autoNight ? '晚上会自动变深色' : '已关闭夜间自动变暗')
+    }).catch((err) => {
+      this.setData({ autoNight: prev })
+      if (app && app.globalData) app.globalData.autoNight = prev
+      this.syncTheme()
       this.fail(err)
     })
   },

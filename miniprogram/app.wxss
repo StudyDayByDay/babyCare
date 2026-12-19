@@ -1779,6 +1779,7 @@ view.input.picker-face {
 .dose-edit {
   padding-top: var(--sp-2);
 }
+.dose-time-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
 
 .growth-chart {
   width: 100%;

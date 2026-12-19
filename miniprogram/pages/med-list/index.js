@@ -1,7 +1,7 @@
 const pageBehavior = require('../../behaviors/page.js')
 const api = require('../../services/api.js')
 const { requestMedSubscribe, templateReady } = require('../../services/subscribe.js')
-const { dayKey, prettyDay, timeKey, diffDays } = require('../../utils/date.js')
+const { dayKey, prettyDay, timeKey, diffDays, toTs } = require('../../utils/date.js')
 const { groupDoses } = require('../../utils/view.js')
 const theme = require('../../utils/theme.js')
 
@@ -11,13 +11,13 @@ const SHEET_PENDING = [
   { key: 'skip', label: '记成没吃', hint: '会算作未吃，之后可以改回来', tone: 'danger' }
 ]
 const SHEET_TAKEN = [
-  { key: 'amount', label: '数量不对，改数量' },
-  { key: 'reset', label: '删除这条记录', hint: '误点了就删掉，这一顿回到待核对', tone: 'danger' }
+  { key: 'amount', label: '改数量或时间', hint: '数量不对、时间点错了都可以改' },
+  { key: 'reset', label: '撤销这条记录', hint: '误点了就撤销，这一顿回到待核对，药还在', tone: 'danger' }
 ]
 const SHEET_SKIPPED = [
   { key: 'taken', label: '改成吃了', hint: '按计划时间补记' },
-  { key: 'amount', label: '改数量再记已吃' },
-  { key: 'reset', label: '删除这条记录', hint: '删掉后回到待核对', tone: 'danger' }
+  { key: 'amount', label: '改数量或时间再记已吃' },
+  { key: 'reset', label: '撤销这条记录', hint: '撤销后回到待核对，药还在', tone: 'danger' }
 ]
 
 function spanText(days) {
@@ -50,6 +50,9 @@ Page({
     meds: [],
     editId: '',
     editAmount: 0,
+    editDay: '',
+    editTime: '',
+    today: '',
     sheet: { show: false, title: '', items: [] },
     sheetDoseId: '',
     viewDay: '',
@@ -82,6 +85,7 @@ Page({
         needBaby: false,
         nickname: session.baby.nickname,
         viewDay: day,
+        today,
         isToday: day === today,
         dayPretty: prettyDay(day)
       })
@@ -202,13 +206,13 @@ Page({
     const dose = this.findDose(id)
     if (!dose) return
     wx.showModal({
-      title: '删除这条记录？',
-      content: this.data.dayPretty + ' ' + dose.slotTime + ' 的' + dose.name + '，已记的用量和时间会删掉，可以重新记录。',
-      confirmText: '删除',
+      title: '撤销这条记录？',
+      content: this.data.dayPretty + ' ' + dose.slotTime + ' 的' + dose.name + '会回到待核对，已记的用量和时间会清掉，药还在。',
+      confirmText: '撤销',
       confirmColor: theme.danger,
       success: (res) => {
         if (!res.confirm) return
-        this.saveDose(dose, { status: 'pending' }, '已删除')
+        this.saveDose(dose, { status: 'pending' }, '已撤销')
       }
     })
   },
@@ -228,13 +232,24 @@ Page({
   },
   startEditById(id) {
     const dose = this.findDose(id)
+    const takenAt = dose && dose.takenAt > 0
+      ? dose.takenAt
+      : (dose && dose.status === 'pending' && this.data.isToday ? Date.now() : (dose ? dose.planAt : Date.now()))
     this.setData({
       editId: id,
-      editAmount: dose ? Number(dose.actualAmount || dose.doseAmount) : 0
+      editAmount: dose ? Number(dose.actualAmount || dose.doseAmount) : 0,
+      editDay: dayKey(takenAt),
+      editTime: timeKey(takenAt)
     })
   },
   onEditAmount(e) {
     this.setData({ editAmount: e.detail.value })
+  },
+  onEditDay(e) {
+    this.setData({ editDay: e.detail.value })
+  },
+  onEditTime(e) {
+    this.setData({ editTime: e.detail.value })
   },
   cancelEdit() {
     this.setData({ editId: '' })
@@ -246,8 +261,13 @@ Page({
       this.toast('数量要大于 0')
       return
     }
+    const takenAt = toTs(this.data.editDay, this.data.editTime)
+    if (takenAt > Date.now()) {
+      this.toast('用药时间不能晚于现在')
+      return
+    }
     this.saveDose(this.findDose(this.data.editId), {
-      status: 'taken', when: this.data.isToday ? 'now' : 'plan', actualAmount: amount
+      status: 'taken', actualAmount: amount, takenAt
     })
   },
   takeNow(e) {

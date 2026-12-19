@@ -3,7 +3,8 @@ const config = require('./config.js')
 App({
   globalData: {
     session: null,
-    elder: false
+    elder: false,
+    autoNight: true
   },
   onLaunch() {
     if (!wx.cloud) {

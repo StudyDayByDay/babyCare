@@ -32,7 +32,8 @@ function call(action, data) {
 
 module.exports = {
   start: (data) => call('start', data),
-  process: (data) => call('process', data),
+  reupload: (data) => call('reupload', data),
+  complete: (data) => call('complete', data),
   list: () => call('list'),
   get: (data) => call('get', data),
   rename: (data) => call('rename', data),

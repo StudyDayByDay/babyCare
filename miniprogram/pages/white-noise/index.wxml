@@ -101,11 +101,28 @@
       </view>
 
       <view class="noise-adding mt-2" wx:if="{{adding}}">
-        <view class="list-title">{{adding.name}}</view>
-        <view class="list-sub">{{adding.text}}</view>
-        <view class="progress mt-2">
-          <view class="progress-fill brand" style="width: {{adding.percent}}%;"></view>
+        <view class="row noise-adding-head">
+          <view class="list-title noise-adding-name">{{adding.name}}</view>
+          <view class="noise-adding-pct" wx:if="{{adding.stage === 'upload'}}">{{adding.percent}}%</view>
+          <view class="noise-adding-pct" wx:elif="{{adding.progress}}">{{adding.progress}}%</view>
         </view>
+
+        <view class="noise-adding-state" wx:if="{{adding.stage === 'process'}}">
+          <view class="noise-spinner"></view>
+          <text class="noise-adding-step">{{adding.text}}</text>
+        </view>
+        <view class="list-sub noise-adding-sub" wx:else>{{adding.text}}</view>
+
+        <view class="progress noise-adding-bar">
+          <view
+            wx:if="{{adding.stage === 'upload' || adding.progress}}"
+            class="progress-fill brand noise-adding-fill"
+            style="width: {{adding.stage === 'upload' ? adding.percent : adding.progress}}%;"
+          ></view>
+          <view wx:else class="progress-fill brand noise-adding-slide"></view>
+        </view>
+
+        <view class="caption noise-adding-hint" wx:if="{{adding.hint}}">{{adding.hint}}</view>
       </view>
 
       <view wx:if="{{!sounds.length && !adding}}" class="noise-empty">

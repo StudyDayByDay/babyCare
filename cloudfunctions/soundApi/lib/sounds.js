@@ -1,24 +1,29 @@
-const fs = require('fs')
-const os = require('os')
-const path = require('path')
-const { processAudio, ALLOWED_EXT, fail } = require('./process')
-
+// 白噪音云端只做登记：建记录、发上传路径、确认成品（手机上处理好的 58 秒左右无缝循环 WAV）。
+// 音频解码、音量归一、交叉淡化都在手机上完成，云函数每次调用不到 1 秒，不受 3 秒超时限制。
 const SOUNDS = 'sounds'
+const ALLOWED_EXT = ['m4a', 'mp3', 'wav', 'aac']
 const MAX_BYTES = 20 * 1024 * 1024
 const MAX_NAME = 30
 const URL_MAX_AGE = 7200
+// 旧版云函数处理时超时上限 60 秒；残留的 processing 记录超过这个时间判定为超时（兼容老数据）。
+const PROCESS_TIMEOUT_MS = 65000
 
 let collectionReady = false
 
-function removeDir(dir) {
-  try {
-    if (fs.rmSync) fs.rmSync(dir, { recursive: true, force: true })
-    else fs.rmdirSync(dir, { recursive: true })
-  } catch (e) {}
+function fail(message, code) {
+  const err = new Error(message)
+  err.code = code || 'BAD_INPUT'
+  return err
 }
 
 function text(value, max) {
   return String(value == null ? '' : value).trim().slice(0, max)
+}
+
+function num(value, min, max, fallback) {
+  const n = Number(value)
+  if (!isFinite(n)) return fallback
+  return Math.max(min, Math.min(max, n))
 }
 
 function memberLabel(member) {
@@ -61,20 +66,24 @@ async function fetchWhere(db, name, where, max) {
 }
 
 function present(doc, url) {
+  const loopSec = Number(doc.loopSec) || 0
   return {
     _id: doc._id,
     name: doc.name || '',
     status: doc.status || 'uploading',
     error: doc.error || '',
     durationSec: doc.durationSec || 0,
-    loopSec: doc.loopSec || 0,
-    loopTotalSec: doc.loopTotalSec || 0,
+    loopSec,
+    loopTotalSec: Number(doc.loopTotalSec) || loopSec,
+    gainDb: doc.gainDb || 0,
     size: doc.size || 0,
     createdAt: doc.createdAt || 0,
     startedAt: doc.startedAt || 0,
     processedAt: doc.processedAt || 0,
     memberName: doc.memberName || '',
     rawFileID: doc.rawFileID || '',
+    progress: doc.progress || 0,
+    stage: doc.stage || '',
     url: url || ''
   }
 }
@@ -117,6 +126,29 @@ async function loadOwned(ctx, soundId) {
   return doc
 }
 
+// 兼容旧数据：旧版云函数处理被平台超时杀掉时，记录会停在 processing。
+async function settleStale(ctx, doc) {
+  if (!doc || doc.status !== 'processing') return doc
+  const deadline = Number(doc.expiresAt) || ((Number(doc.startedAt) || 0) + PROCESS_TIMEOUT_MS)
+  if (!deadline || Date.now() <= deadline) return doc
+  const patch = {
+    status: 'failed',
+    error: '处理超时了，可以点重试',
+    processedAt: Date.now(),
+    progress: 0,
+    stage: '',
+    expiresAt: 0
+  }
+  try {
+    await ctx.db.collection(SOUNDS).doc(doc._id).update({ data: patch })
+  } catch (e) {}
+  return Object.assign({}, doc, patch)
+}
+
+function wavPathOf(familyId, soundId) {
+  return 'sounds/' + familyId + '/' + soundId + '.wav'
+}
+
 async function start(ctx, data) {
   const member = requireMember(ctx)
   const ext = String(data.ext || '').toLowerCase().replace(/^\./, '')
@@ -134,6 +166,9 @@ async function start(ctx, data) {
       rawFileID: '',
       fileID: '',
       error: '',
+      progress: 0,
+      stage: '',
+      loopSec: 0,
       createdAt: Date.now(),
       createdBy: ctx.openid,
       memberName: memberLabel(member)
@@ -142,98 +177,80 @@ async function start(ctx, data) {
   const soundId = add._id
   return {
     soundId,
-    uploadPath: 'sounds/raw/' + member.familyId + '/' + soundId + '.' + ext,
+    uploadPath: wavPathOf(member.familyId, soundId),
     name
   }
 }
 
-async function process(ctx, data) {
-  const doc = await loadOwned(ctx, data.soundId)
-  const soundId = doc._id
-  const familyId = doc.familyId
-  const ext = String(doc.ext || '').toLowerCase()
-  const rawFileID = String(data.rawFileID || doc.rawFileID || '')
-  const marker = '/sounds/raw/' + familyId + '/' + soundId + '.' + ext
-  if (!rawFileID || rawFileID.indexOf(marker) < 0) throw fail('没有找到要处理的录音，请重新上传', 'NO_RAW')
-
-  const now = Date.now()
-  await ctx.db.collection(SOUNDS).doc(soundId).update({
-    data: { status: 'processing', rawFileID, error: '', startedAt: now, processedAt: 0 }
+// 旧版失败记录重试时，重新拿一个上传成品的路径（手机下载原始录音、本地处理好再传成品）。
+async function reupload(ctx, data) {
+  const doc = await settleStale(ctx, await loadOwned(ctx, data.soundId))
+  if (doc.status === 'ready') throw fail('这段声音已经处理好了', 'ALREADY_DONE')
+  await ctx.db.collection(SOUNDS).doc(doc._id).update({
+    data: { status: 'uploading', error: '', progress: 0, stage: '', expiresAt: 0 }
   })
-
-  const workDir = path.join(os.tmpdir(), 'sound-' + soundId + '-' + now)
-  let done = null
-  try {
-    fs.mkdirSync(workDir, { recursive: true })
-    const downloaded = await ctx.cloud.downloadFile({ fileID: rawFileID })
-    const raw = downloaded && downloaded.fileContent
-    if (!raw || !raw.length) throw fail('录音没有上传成功，请重新上传', 'NO_RAW')
-    if (raw.length > MAX_BYTES) throw fail('录音文件太大了，请控制在 20MB 以内', 'TOO_BIG')
-
-    const inputPath = path.join(workDir, 'input.' + ext)
-    const outPath = path.join(workDir, 'output.m4a')
-    fs.writeFileSync(inputPath, raw)
-
-    const runAudio = ctx.processAudio || processAudio
-    const meta = await runAudio({
-      ffmpeg: ctx.ffmpegPath || path.join(__dirname, '../bin/ffmpeg'),
-      filePath: inputPath,
-      ext,
-      workDir,
-      outFile: outPath,
-      deadlineAt: now + 48000
-    })
-
-    const uploaded = await ctx.cloud.uploadFile({
-      cloudPath: 'sounds/' + familyId + '/' + soundId + '.m4a',
-      fileContent: fs.readFileSync(outPath)
-    })
-    const fileID = uploaded.fileID
-    done = {
-      status: 'ready',
-      fileID,
-      rawFileID: '',
-      error: '',
-      durationSec: meta.durationSec,
-      loopSec: meta.loopSec,
-      loopTotalSec: meta.loopTotalSec,
-      gainDb: meta.gainDb,
-      size: meta.size,
-      processedAt: Date.now()
-    }
-    await ctx.db.collection(SOUNDS).doc(soundId).update({ data: done })
-    try {
-      await ctx.cloud.deleteFile({ fileList: [rawFileID] })
-    } catch (e) {
-      console.warn('原始录音删除失败', e)
-    }
-  } catch (err) {
-    const message = (err && err.message) || '这段录音没有处理成功'
-    try {
-      await ctx.db.collection(SOUNDS).doc(soundId).update({
-        data: { status: 'failed', error: message, processedAt: Date.now() }
-      })
-    } catch (e) {
-      console.warn('写入失败状态出错', e)
-    }
-    throw err
-  } finally {
-    removeDir(workDir)
+  return {
+    soundId: doc._id,
+    uploadPath: wavPathOf(doc.familyId, doc._id),
+    name: doc.name || '',
+    rawFileID: doc.rawFileID || ''
   }
+}
 
-  const urls = await tempUrls(ctx, [done.fileID])
-  return present(Object.assign({}, doc, done), urls[done.fileID] || '')
+async function complete(ctx, data) {
+  const doc = await settleStale(ctx, await loadOwned(ctx, data.soundId))
+  const familyId = doc.familyId
+  const soundId = doc._id
+  const fileID = String(data.fileID || '')
+  const marker = '/' + wavPathOf(familyId, soundId)
+  if (!fileID || fileID.indexOf(marker) < 0) throw fail('成品文件没有找到，请重新添加', 'NO_FILE')
+
+  const loopSec = num(data.loopSec, 0.5, 600, 0)
+  if (!loopSec) throw fail('成品信息不完整，请重新添加', 'BAD_INPUT')
+  const durationSec = num(data.durationSec, 0, 600, loopSec)
+  const gainDb = num(data.gainDb, -24, 24, 0)
+  const sampleRate = Math.round(num(data.sampleRate, 8000, 96000, 44100))
+  const size = Math.round(num(data.size, 0, 40 * 1024 * 1024, 0))
+
+  const oldRaw = doc.rawFileID || ''
+  const done = {
+    status: 'ready',
+    fileID,
+    rawFileID: '',
+    error: '',
+    durationSec: Math.round(durationSec * 100) / 100,
+    loopSec: Math.round(loopSec * 100) / 100,
+    loopTotalSec: Math.round(loopSec * 100) / 100,
+    gainDb,
+    sampleRate,
+    size,
+    progress: 100,
+    stage: '',
+    expiresAt: 0,
+    processedAt: Date.now()
+  }
+  await ctx.db.collection(SOUNDS).doc(soundId).update({ data: done })
+  if (oldRaw && oldRaw !== fileID) {
+    try {
+      await ctx.cloud.deleteFile({ fileList: [oldRaw] })
+    } catch (e) {
+      console.warn('旧录音清理失败', e)
+    }
+  }
+  const urls = await tempUrls(ctx, [fileID])
+  return present(Object.assign({}, doc, done), urls[fileID] || '')
 }
 
 async function list(ctx) {
   const member = requireMember(ctx)
   const docs = await fetchWhere(ctx.db, SOUNDS, { familyId: member.familyId }, 100)
-  docs.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
-  return attachUrls(ctx, docs)
+  const settled = await Promise.all(docs.map((doc) => settleStale(ctx, doc)))
+  settled.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+  return attachUrls(ctx, settled)
 }
 
 async function get(ctx, data) {
-  const doc = await loadOwned(ctx, data.soundId)
+  const doc = await settleStale(ctx, await loadOwned(ctx, data.soundId))
   if (doc.status !== 'ready' || !doc.fileID) return present(doc, '')
   const urls = await tempUrls(ctx, [doc.fileID])
   return present(doc, urls[doc.fileID] || '')
@@ -273,7 +290,8 @@ async function handle(action, data, ctx) {
   ctx.member = await loadMember(ctx.db, ctx.openid)
   switch (action) {
     case 'start': return start(ctx, data)
-    case 'process': return process(ctx, data)
+    case 'reupload': return reupload(ctx, data)
+    case 'complete': return complete(ctx, data)
     case 'list': return list(ctx)
     case 'get': return get(ctx, data)
     case 'rename': return rename(ctx, data)
@@ -289,7 +307,8 @@ module.exports = {
   handle,
   present,
   start,
-  process,
+  reupload,
+  complete,
   list,
   get,
   rename,

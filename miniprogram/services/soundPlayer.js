@@ -1,18 +1,28 @@
 // 白噪音播放器单例：前台播放（锁屏/切走即停），播放时保持亮屏。
-// 以后再接后台音频，只需要换这里的实现，页面不用动。
+// 微信 InnerAudioContext 的 loop 在 iOS 上有 100–300ms 停顿，这里用两个播放器在循环点附近
+// 等功率交叉淡化衔接，实现无缝循环。以后再接后台音频，只需要换这里的实现，页面不用动。
 const STORAGE_VOLUME = 'sound_volume'
 const STORAGE_TIMER = 'sound_timer'
 const TIMER_OPTIONS = [15, 30, 60, 0]
 const DEFAULT_VOLUME = 70
 const DEFAULT_TIMER = 30
+const OVERLAP_MAX_SEC = 2
+const TICK_MS = 100
 
-let audio = null
-let inited = false
+let ctxA = null
+let ctxB = null
+let active = null
+let standby = null
+let starting = false
+let switching = false
+let switchStart = 0
+let overlapMs = OVERLAP_MAX_SEC * 1000
+let loopSec = 0
 let tickTimer = null
 let listeners = []
 let urlResolver = null
 let errorRetried = false
-let restartOnPlay = false
+let inited = false
 
 const state = {
   soundId: '',
@@ -50,8 +60,16 @@ function readNumber(key, fallback) {
   }
 }
 
+function baseVolume() {
+  return Math.max(0, Math.min(1, state.volume / 100))
+}
+
 function setScreen(on) {
   if (wx.setKeepScreenOn) wx.setKeepScreenOn({ keepScreenOn: !!on })
+}
+
+function safeCall(fn) {
+  try { fn() } catch (e) {}
 }
 
 function init() {
@@ -77,59 +95,23 @@ function init() {
   } catch (e) {}
 }
 
-function clearTimer() {
-  if (tickTimer) clearInterval(tickTimer)
-  tickTimer = null
+function ensurePlayers() {
+  if (ctxA) return
+  ctxA = wx.createInnerAudioContext()
+  ctxB = wx.createInnerAudioContext()
+  ;[ctxA, ctxB].forEach((ctx) => {
+    ctx.loop = false
+    ctx.onPlay(() => onPlayerPlay(ctx))
+    ctx.onEnded(() => onPlayerEnded(ctx))
+    ctx.onError((res) => onPlayerError(ctx, res))
+  })
+  active = ctxA
+  standby = ctxB
 }
 
-function startTick() {
-  clearTimer()
-  tickTimer = setInterval(() => {
-    if (!state.stopAt) return
-    const left = Math.ceil((state.stopAt - Date.now()) / 1000)
-    if (left <= 0) {
-      finishTimer()
-      return
-    }
-    state.remainingSec = left
-    notify()
-  }, 1000)
-}
-
-function finishTimer() {
-  clearTimer()
-  state.stopAt = 0
-  state.hasTimer = false
-  state.remainingSec = 0
-  state.playing = false
-  state.loading = false
-  restartOnPlay = true
-  setScreen(false)
-  if (audio) {
-    try { audio.stop() } catch (e) {}
-  }
-  notify()
-}
-
-function finishError() {
-  clearTimer()
-  state.stopAt = 0
-  state.hasTimer = false
-  state.remainingSec = 0
-  state.playing = false
-  state.loading = false
-  state.error = '没播出来，点一下再试'
-  setScreen(false)
-  notify()
-}
-
-function ensureAudio() {
-  if (audio) return audio
-  audio = wx.createInnerAudioContext()
-  audio.loop = true
-  audio.volume = state.volume / 100
-
-  audio.onPlay(() => {
+function onPlayerPlay(ctx) {
+  if (starting && ctx === active) {
+    starting = false
     state.playing = true
     state.loading = false
     state.error = ''
@@ -138,72 +120,170 @@ function ensureAudio() {
       state.stopAt = Date.now() + state.timerMin * 60000
       state.hasTimer = true
       state.remainingSec = state.timerMin * 60
-      startTick()
     } else {
       state.stopAt = 0
       state.hasTimer = false
       state.remainingSec = 0
     }
+    startTick()
     notify()
-  })
+  }
+}
 
-  audio.onPause(() => {
-    clearTimer()
-    state.stopAt = 0
-    state.hasTimer = false
-    state.remainingSec = 0
-    state.playing = false
-    state.loading = false
-    setScreen(false)
-    notify()
-  })
+// 兜底：定时器没赶上切换（或设备限制多个播放器）时，到结尾立刻从头接上。
+function onPlayerEnded(ctx) {
+  if (!state.playing || ctx !== active) return
+  if (switching) {
+    completeSwitch()
+    return
+  }
+  beginSwitch()
+  switchStart = Date.now() - overlapMs
+  completeSwitch()
+}
 
-  audio.onStop(() => {
-    clearTimer()
-    state.stopAt = 0
-    state.hasTimer = false
-    state.remainingSec = 0
-    state.playing = false
-    state.loading = false
-    setScreen(false)
-    notify()
-  })
+function onPlayerError(ctx, res) {
+  if (!state.playing && !state.loading) return
+  console.warn('白噪音播放出错', res)
+  if (errorRetried || !urlResolver || !state.soundId) {
+    finishError()
+    return
+  }
+  errorRetried = true
+  const id = state.soundId
+  Promise.resolve()
+    .then(() => urlResolver(id))
+    .then((fresh) => {
+      if (state.soundId !== id) return
+      if (!fresh || !fresh.url) {
+        finishError()
+        return
+      }
+      if (Number(fresh.loopSec) > 0) loopSec = Number(fresh.loopSec)
+      state.url = fresh.url
+      haltPlayers()
+      startPlayback()
+    })
+    .catch(() => {
+      if (state.soundId === id) finishError()
+    })
+}
 
-  // loop=true 时通常不会触发；整夜模式兜底从头再播。
-  audio.onEnded(() => {
-    if (state.playing && state.soundId) {
-      try { audio.seek(0) } catch (e) {}
-      audio.play()
-    }
-  })
+function startPlayback() {
+  ensurePlayers()
+  active = ctxA
+  standby = ctxB
+  switching = false
+  starting = true
+  overlapMs = Math.max(400, Math.min(OVERLAP_MAX_SEC, loopSec > 0 ? loopSec * 0.1 : OVERLAP_MAX_SEC) * 1000)
+  active.src = state.url
+  standby.src = state.url
+  active.volume = baseVolume()
+  standby.volume = 0
+  state.loading = true
+  state.playing = false
+  state.error = ''
+  safeCall(() => active.play())
+  notify()
+}
 
-  audio.onError((res) => {
-    console.warn('白噪音播放出错', res)
-    if (errorRetried || !urlResolver || !state.soundId) {
-      finishError()
+function startTick() {
+  if (tickTimer) return
+  tickTimer = setInterval(tick, TICK_MS)
+}
+
+function stopTick() {
+  if (tickTimer) clearInterval(tickTimer)
+  tickTimer = null
+}
+
+function tick() {
+  if (!state.playing) return
+  if (state.stopAt) {
+    const left = Math.ceil((state.stopAt - Date.now()) / 1000)
+    if (left <= 0) {
+      finishTimer()
       return
     }
-    errorRetried = true
-    const id = state.soundId
-    Promise.resolve()
-      .then(() => urlResolver(id))
-      .then((fresh) => {
-        if (state.soundId !== id) return
-        if (!fresh || !fresh.url) {
-          finishError()
-          return
-        }
-        state.url = fresh.url
-        audio.src = fresh.url
-        audio.volume = state.volume / 100
-        audio.play()
-      })
-      .catch(() => {
-        if (state.soundId === id) finishError()
-      })
-  })
+    if (left !== state.remainingSec) {
+      state.remainingSec = left
+      notify()
+    }
+  }
+  if (switching) {
+    const t = Math.min(1, (Date.now() - switchStart) / overlapMs)
+    const base = baseVolume()
+    if (active) safeCall(() => { active.volume = base * Math.cos((t * Math.PI) / 2) })
+    if (standby) safeCall(() => { standby.volume = base * Math.sin((t * Math.PI) / 2) })
+    if (t >= 1) completeSwitch()
+    return
+  }
+  if (loopSec > 0 && active) {
+    let cur = 0
+    try { cur = Number(active.currentTime) || 0 } catch (e) {}
+    if (cur >= loopSec - overlapMs / 1000) beginSwitch()
+  }
+}
 
-  return audio
+function beginSwitch() {
+  if (switching || !standby || !active) return
+  switching = true
+  switchStart = Date.now()
+  safeCall(() => { standby.volume = 0 })
+  safeCall(() => standby.play())
+}
+
+function completeSwitch() {
+  if (!active || !standby) {
+    switching = false
+    return
+  }
+  switching = false
+  const old = active
+  active = standby
+  standby = old
+  const base = baseVolume()
+  safeCall(() => { active.volume = base })
+  safeCall(() => standby.pause())
+  safeCall(() => standby.seek(0))
+  safeCall(() => { standby.volume = 0 })
+}
+
+function haltPlayers() {
+  ;[ctxA, ctxB].forEach((ctx) => {
+    if (!ctx) return
+    safeCall(() => ctx.pause())
+    safeCall(() => ctx.seek(0))
+    safeCall(() => { ctx.volume = 0 })
+  })
+}
+
+function stopTickAndTimer() {
+  stopTick()
+  switching = false
+  starting = false
+  state.stopAt = 0
+  state.hasTimer = false
+  state.remainingSec = 0
+}
+
+function finishTimer() {
+  stopTickAndTimer()
+  haltPlayers()
+  state.playing = false
+  state.loading = false
+  setScreen(false)
+  notify()
+}
+
+function finishError() {
+  stopTickAndTimer()
+  haltPlayers()
+  state.playing = false
+  state.loading = false
+  state.error = '没播出来，点一下再试'
+  setScreen(false)
+  notify()
 }
 
 function play(sound) {
@@ -214,67 +294,38 @@ function play(sound) {
     notify()
     return
   }
-  const a = ensureAudio()
-  const same = state.soundId === sound._id
+  stopTick()
+  haltPlayers()
+  switching = false
+  starting = false
+  errorRetried = false
   state.soundId = sound._id
   state.name = sound.name || ''
-  state.error = ''
-  errorRetried = false
-  if (!same) {
-    restartOnPlay = false
-    state.url = sound.url
-    state.loading = true
-    state.playing = false
-    a.src = sound.url
-    a.volume = state.volume / 100
-    a.loop = true
-    clearTimer()
-    state.stopAt = 0
-    state.hasTimer = false
-    state.remainingSec = 0
-  } else if (sound.url !== state.url) {
-    state.url = sound.url
-    a.src = sound.url
-    a.volume = state.volume / 100
-  }
-  if (same && restartOnPlay) {
-    restartOnPlay = false
-    try { a.seek(0) } catch (e) {}
-  }
-  state.loading = true
-  a.play()
-  notify()
+  state.url = sound.url
+  loopSec = Number(sound.loopSec) || Number(sound.loopTotalSec) || 0
+  startPlayback()
 }
 
 function pause() {
-  if (!audio) return
-  clearTimer()
-  state.stopAt = 0
-  state.hasTimer = false
-  state.remainingSec = 0
+  stopTickAndTimer()
+  haltPlayers()
   state.playing = false
   state.loading = false
   setScreen(false)
-  try { audio.pause() } catch (e) {}
   notify()
 }
 
 function stop() {
-  clearTimer()
-  restartOnPlay = false
-  state.stopAt = 0
-  state.hasTimer = false
-  state.remainingSec = 0
+  stopTickAndTimer()
+  haltPlayers()
   state.playing = false
   state.loading = false
   state.soundId = ''
   state.name = ''
   state.url = ''
   state.error = ''
+  loopSec = 0
   setScreen(false)
-  if (audio) {
-    try { audio.stop() } catch (e) {}
-  }
   notify()
 }
 
@@ -292,7 +343,9 @@ function setVolume(value, persist) {
   init()
   const volume = Math.max(0, Math.min(100, Math.round(Number(value) || 0)))
   state.volume = volume
-  if (audio) audio.volume = volume / 100
+  if (!switching && active && (state.playing || state.loading)) {
+    safeCall(() => { active.volume = baseVolume() })
+  }
   if (persist !== false) {
     try { wx.setStorageSync(STORAGE_VOLUME, volume) } catch (e) {}
   }
@@ -309,9 +362,7 @@ function setTimer(minutes) {
       state.stopAt = Date.now() + min * 60000
       state.hasTimer = true
       state.remainingSec = min * 60
-      startTick()
     } else {
-      clearTimer()
       state.stopAt = 0
       state.hasTimer = false
       state.remainingSec = 0

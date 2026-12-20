@@ -1,5 +1,6 @@
 const pageBehavior = require('../../behaviors/page.js')
 const soundApi = require('../../services/soundApi.js')
+const soundMaker = require('../../services/soundMaker.js')
 const player = require('../../services/soundPlayer.js')
 const theme = require('../../utils/theme.js')
 
@@ -11,9 +12,15 @@ const TIMERS = [
 ]
 const EXTS = ['m4a', 'mp3', 'wav', 'aac']
 const MAX_BYTES = 20 * 1024 * 1024
-const STALE_MS = 90000
-const POLL_MS = 2500
+const STALE_MS = 65000
+const POLL_MS = 1500
 const NAME_MAX = 30
+
+function addingHint(elapsed) {
+  const sec = Math.max(0, Math.ceil(Number(elapsed) || 0))
+  if (sec >= 15) return '已等 ' + sec + ' 秒，比平时久一点'
+  return '已等 ' + sec + ' 秒 · 马上就好'
+}
 
 function leftText(sec) {
   const n = Math.max(0, Math.ceil(Number(sec) || 0))
@@ -64,6 +71,7 @@ Page({
   },
   onUnload() {
     this.stopPolling()
+    this.stopAddingClock()
     if (this.processTimer) clearTimeout(this.processTimer)
     this.processTimer = null
     if (this.unsubscribe) this.unsubscribe()
@@ -115,10 +123,11 @@ Page({
       const problem = item.status === 'failed' || item.status === 'uploading' || stale
       let statusText = ''
       if (item.status === 'ready') {
-        const minutes = item.loopTotalSec ? Math.round(item.loopTotalSec / 60) : 0
-        statusText = minutes ? minutes + ' 分钟循环' : '已处理好'
+        const sec = Math.round(Number(item.loopSec) || Number(item.loopTotalSec) || 0)
+        statusText = sec ? (sec < 90 ? '约 ' + Math.max(1, sec) + ' 秒循环' : Math.round(sec / 60) + ' 分钟循环') : '已处理好'
       } else if (busy) {
-        statusText = '正在处理，大约半分钟'
+        const pct = Number(item.progress) || 0
+        statusText = pct > 0 ? '正在处理 ' + pct + '%' : '正在处理…'
       } else if (stale) {
         statusText = '处理超时了'
       } else if (item.status === 'failed') {
@@ -303,103 +312,92 @@ Page({
       }
     })
   },
+  localAdding(name) {
+    return {
+      name,
+      stage: 'process',
+      percent: 0,
+      progress: 0,
+      elapsed: 0,
+      hint: addingHint(0),
+      soundId: '',
+      text: '正在解析录音…'
+    }
+  },
+  startAddingClock() {
+    this.stopAddingClock()
+    this.addingTimer = setInterval(() => {
+      const adding = this.data.adding
+      if (!adding || adding.stage !== 'process') {
+        this.stopAddingClock()
+        return
+      }
+      const elapsed = (Number(adding.elapsed) || 0) + 1
+      this.setData({
+        'adding.elapsed': elapsed,
+        'adding.hint': addingHint(elapsed)
+      })
+    }, 1000)
+  },
+  stopAddingClock() {
+    if (this.addingTimer) clearInterval(this.addingTimer)
+    this.addingTimer = null
+  },
   uploadAndProcess(file, ext, name) {
     let soundId = ''
-    let uploaded = false
-    this.setData({
-      adding: { name, stage: 'upload', percent: 0, text: '正在上传 0%', soundId: '' }
-    })
-    return soundApi.start({ name, ext, size: file.size })
-      .then((info) => {
+    let created = false
+    let wavPath = ''
+    const yieldTick = () => new Promise((resolve) => setTimeout(resolve, 30))
+    this.setData({ adding: this.localAdding(name) })
+    this.startAddingClock()
+    return yieldTick()
+      .then(() => soundMaker.decodeFile(file.path))
+      .then((decoded) => {
+        this.setData({ 'adding.text': '正在统一音量和无缝循环…' })
+        return yieldTick().then(() => soundMaker.writeWav(decoded))
+      })
+      .then((made) => {
+        wavPath = made.wavPath
+        return soundApi.start({ name, ext, size: file.size }).then((info) => ({ info, made }))
+      })
+      .then(({ info, made }) => {
+        created = true
         soundId = info.soundId
-        this.setData({ 'adding.soundId': soundId })
-        return new Promise((resolve, reject) => {
-          const task = wx.cloud.uploadFile({
-            cloudPath: info.uploadPath,
-            filePath: file.path,
-            success: resolve,
-            fail: reject
-          })
-          if (task && task.onProgressUpdate) {
-            task.onProgressUpdate((res) => {
-              if (!this.data.adding) return
-              const percent = Math.min(100, Number(res.progress) || 0)
-              this.setData({
-                'adding.percent': percent,
-                'adding.text': percent >= 100 ? '上传完成，马上开始处理' : '正在上传 ' + percent + '%'
-              })
-            })
-          }
-        })
-      })
-      .then((uploadedRes) => {
-        uploaded = true
         this.setData({
-          adding: {
-            name,
-            stage: 'process',
-            percent: 100,
-            soundId,
-            text: '正在处理：去静音、调音量、做无缝循环，大约半分钟。先别关小程序。'
-          }
+          adding: { name, stage: 'upload', percent: 0, text: '正在上传 0%', elapsed: 0, hint: '', soundId }
         })
-        return this.runProcess(soundId, uploadedRes.fileID)
+        return soundMaker.uploadWav(info.uploadPath, wavPath, (percent) => {
+          if (!this.data.adding) return
+          this.setData({
+            'adding.percent': percent,
+            'adding.text': percent >= 100 ? '上传完成，马上就好' : '正在上传 ' + percent + '%'
+          })
+        }).then((uploaded) => ({ info, made, uploaded }))
       })
+      .then(({ info, made, uploaded }) => soundApi.complete({
+        soundId: info.soundId,
+        fileID: uploaded.fileID,
+        durationSec: made.result.durationSec,
+        loopSec: made.result.loopSec,
+        gainDb: made.result.gainDb,
+        sampleRate: made.result.sampleRate,
+        size: made.size
+      }))
       .then(() => {
+        soundMaker.removeLocalFile(wavPath)
+        this.stopAddingClock()
         this.setData({ adding: null })
         return this.loadList(true)
       })
-      .then(() => {
-        this.ok('已添加')
-      })
+      .then(() => this.ok('已添加'))
       .catch((err) => {
+        soundMaker.removeLocalFile(wavPath)
+        this.stopAddingClock()
         this.setData({ adding: null })
-        if (soundId && !uploaded) {
-          soundApi.remove({ soundId }).catch(() => {})
-        }
+        if (created && soundId) soundApi.remove({ soundId }).catch(() => {})
         this.toast((err && err.message) || '上传没有完成')
         this.loadList(true)
       })
-  },
-  runProcess(soundId, rawFileID) {
-    const started = Date.now()
-    let processError = null
-    // 发起后不等它返回：云函数会继续跑，页面靠轮询看结果。
-    soundApi.process({ soundId, rawFileID }).catch((err) => { processError = err })
-    return new Promise((resolve, reject) => {
-      const check = () => {
-        soundApi.get({ soundId }).then((doc) => {
-          if (doc.status === 'ready') {
-            resolve(doc)
-            return
-          }
-          if (doc.status === 'failed') {
-            reject(new Error(doc.error || '这段录音没有处理成功'))
-            return
-          }
-          if (doc.status === 'uploading' && processError && Date.now() - started > 2000) {
-            reject(new Error(processError.message || '处理没有开始'))
-            return
-          }
-          if (doc.status === 'uploading' && Date.now() - started > 8000) {
-            reject(new Error('录音没有传上去，请重新添加'))
-            return
-          }
-          if (Date.now() - started > STALE_MS) {
-            reject(new Error('处理超时了，可以在列表里点重试'))
-            return
-          }
-          this.processTimer = setTimeout(check, POLL_MS)
-        }).catch(() => {
-          if (Date.now() - started > STALE_MS) {
-            reject(new Error('网络不太稳，没拿到处理结果，稍后可以看列表'))
-            return
-          }
-          this.processTimer = setTimeout(check, 3000)
-        })
-      }
-      check()
-    })
   },
   onRetry(e) {
     const id = e.currentTarget.dataset.id
@@ -413,22 +411,52 @@ Page({
       this.toast('上一段还在处理，等一等')
       return
     }
-    this.setData({
-      adding: {
-        name: sound.name,
-        stage: 'process',
-        percent: 100,
+    let wavPath = ''
+    const yieldTick = () => new Promise((resolve) => setTimeout(resolve, 30))
+    this.setData({ adding: this.localAdding(sound.name) })
+    this.startAddingClock()
+    return yieldTick()
+      .then(() => soundMaker.downloadToTemp(sound.rawFileID))
+      .then((tempPath) => soundMaker.decodeFile(tempPath))
+      .then((decoded) => {
+        this.setData({ 'adding.text': '正在统一音量和无缝循环…' })
+        return yieldTick().then(() => soundMaker.writeWav(decoded))
+      })
+      .then((made) => {
+        wavPath = made.wavPath
+        return soundApi.reupload({ soundId: id }).then((info) => ({ info, made }))
+      })
+      .then(({ info, made }) => {
+        this.setData({
+          adding: { name: sound.name, stage: 'upload', percent: 0, text: '正在上传 0%', elapsed: 0, hint: '', soundId: id }
+        })
+        return soundMaker.uploadWav(info.uploadPath, wavPath, (percent) => {
+          if (!this.data.adding) return
+          this.setData({
+            'adding.percent': percent,
+            'adding.text': percent >= 100 ? '上传完成，马上就好' : '正在上传 ' + percent + '%'
+          })
+        }).then((uploaded) => ({ made, uploaded }))
+      })
+      .then(({ made, uploaded }) => soundApi.complete({
         soundId: id,
-        text: '重新处理中：去静音、调音量、做无缝循环，大约半分钟。先别关小程序。'
-      }
-    })
-    this.runProcess(id, sound.rawFileID)
+        fileID: uploaded.fileID,
+        durationSec: made.result.durationSec,
+        loopSec: made.result.loopSec,
+        gainDb: made.result.gainDb,
+        sampleRate: made.result.sampleRate,
+        size: made.size
+      }))
       .then(() => {
+        soundMaker.removeLocalFile(wavPath)
+        this.stopAddingClock()
         this.setData({ adding: null })
         return this.loadList(true)
       })
-      .then(() => this.ok('已添加'))
+      .then(() => this.ok('已重新处理'))
       .catch((err) => {
+        soundMaker.removeLocalFile(wavPath)
+        this.stopAddingClock()
         this.setData({ adding: null })
         this.toast((err && err.message) || '没有处理成功')
         this.loadList(true)

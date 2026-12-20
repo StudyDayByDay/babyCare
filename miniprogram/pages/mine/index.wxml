@@ -135,7 +135,17 @@
             <text class="list-chev">›</text>
           </view>
         </view>
-        <view class="list-row delay-5" bindtap="go" data-url="/pages/export/index" hover-class="is-pressed">
+        <view class="list-row delay-5" bindtap="go" data-url="/pages/white-noise/index" hover-class="is-pressed">
+          <view class="list-main">
+            <view class="bubble solid-sleep"><icon name="noise-w" size="{{40}}" elder="{{elder}}" /></view>
+            <view class="list-text">
+              <view class="list-title">白噪音</view>
+              <view class="list-sub">哄睡声音</view>
+            </view>
+            <text class="list-chev">›</text>
+          </view>
+        </view>
+        <view class="list-row delay-6" bindtap="go" data-url="/pages/export/index" hover-class="is-pressed">
           <view class="list-main">
             <view class="bubble solid-export"><icon name="export-w" size="{{40}}" elder="{{elder}}" /></view>
             <view class="list-text">

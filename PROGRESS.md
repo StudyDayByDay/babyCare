@@ -4,7 +4,20 @@
 
 ## 当前状态
 
-2026-12-16：第五轮「暖纸 · 全家交接本」改版（未提交 git）。**需重新上传云函数 `babyApi`**。
+2026-12-20：新增白噪音（哄睡声音）功能。**需先跑 `scripts/build-ffmpeg.sh`，再上传新云函数 `soundApi`，并重新上传 `babyApi`**。
+
+### 白噪音
+
+- 入口：「我的 → 白噪音 / 哄睡声音」。新页面 `pages/white-noise/index`，沿用暖纸令牌、夜间主题和大字模式。
+- 上传：从微信聊天选文件（`wx.chooseMessageFile`），先把录音发到「文件传输助手」。支持 m4a/mp3/wav/aac，≤ 20MB，3 秒–5 分钟。
+- 云端处理（`soundApi` 云函数 + 自带精简静态 ffmpeg，约 2MB）：`silenceremove` 去首尾静音 → `loudnorm` 测响度、线性增益到 -18 LUFS（峰值限 -1.5 dBTP，不动态压缩）→ 纯 JS 对 PCM 做 2 秒等功率交叉淡化 → 循环渲染 30 分钟 32kHz 64kbps 单声道 AAC（`-aac_coder fast`）。容器内实测约 20 秒，成品约 14MB。
+- 前端：发起 `process` 后每 2.5 秒轮询 `get`；超过 90 秒算超时，可在列表点「重试」（原始录音保留到处理成功）。`sounds` 集合按家庭隔离，临时播放地址 2 小时有效，过期后播放出错会自动刷新一次。
+- 播放：`services/soundPlayer.js` 单例封装 `InnerAudioContext`（`loop`、`obeyMuteSwitch: false`、音量存本地），播放时 `setKeepScreenOn` 亮屏；只做前台播放（正式版个人主体不走后台音频）。定时 15/30/60 分钟或整夜，到点自动停。
+- 音频管线不走 ffmpeg `acrossfade`：精简版 7.1 在 `asplit` 分支上会输出空文件。
+- 自检：`node scripts/check-sound.js`、`node cloudfunctions/soundApi/lib/process.test.js` 通过（含容器内用自带 ffmpeg 跑 m4a/mp3/wav/aac）。
+- 依赖坑：`sax@2.0.0`（2026-12-18 发布）要求 Node 22，Node 16 运行时的云函数云端重装依赖后会启动崩溃（`-504002` / `145 code exit unexpected`）。三个云函数的 `package.json` 都加了 `"sax": "1.8.1"` 和 `"overrides": { "sax": "1.8.1" }` 锁住；改了依赖必须重新「上传并部署：云端安装依赖」。
+
+### 上一轮（2026-12-16）：第五轮「暖纸 · 全家交接本」改版
 
 ### 视觉与交互
 
@@ -48,22 +61,25 @@
 ## 架构
 
 - 小程序目录：`miniprogram/`。页面从「今天 / 记录 / 统计 / 我的」进入。
-- 云函数：`cloudfunctions/babyApi` 负责全部读写；`cloudfunctions/medRemind` 每 5 分钟扫到点的药，有订阅额度才发服务通知。
+- 云函数：`cloudfunctions/babyApi` 负责全部读写；`cloudfunctions/medRemind` 每 5 分钟扫到点的药，有订阅额度才发服务通知；`cloudfunctions/soundApi` 负责哄睡声音的上传登记、处理、列表、改名、删除（带精简 ffmpeg，二进制不入 git）。
 - 客户端不直接读写数据库。`babyApi` 用 openid 找家庭成员，再校验宝宝属于这个家庭。
 - 日期键是北京时间的 `YYYY-MM-DD`。出生日当天是第 1 天。阶段：0–28 天、满月至 6 个月、6–12 个月、1–3 岁、3–6 岁。3 岁以上首页不再默认放喂奶和尿布，记录页可以再打开。
-- 集合：`families`、`familyMembers`、`babies`、`records`、`dailySheets`、`medications`、`medDoses`、`subscriptions`、`growthMeasures`、`vaccines`。首次调用 `bootstrap` 时创建。
+- 集合：`families`、`familyMembers`、`babies`、`records`、`dailySheets`、`medications`、`medDoses`、`subscriptions`、`growthMeasures`、`vaccines`、`sounds`。首次调用 `bootstrap` 时创建。
 - 一天 N 次会拆成 N 条 `medDoses`。同一分钟的药合成一条订阅消息。小程序里的今日清单不依赖通知是否发出。
 
 ## 还没在工具里完成
 
-1. 云函数 `babyApi` **必须重新上传**，交接跨日、护理冲突、用药条件更新、删宝宝清家人当前宝宝才会生效。
-2. 云开发控制台可能提示为交接查询建复合索引（`familyId + babyId + type + happenedAt`，睡眠还要 `payload.endAt`）。索引未就绪时首页会标「今天最近一次」，主流程仍可用。
-3. 集合权限改成「所有用户不可读写」需要在云开发控制台逐个集合保存，代码里改不了。
-4. `medRemind` 若还没上传，用药服务通知不会发出；小程序内的用药清单不受影响。
-5. 真机看：大字模式、夜奶记一笔、双人同时记护理/用药、邀请码加入、导出 xlsx。
+1. 云函数 `babyApi` **必须重新上传**，交接跨日、护理冲突、用药条件更新、删宝宝清家人当前宝宝、白噪音 `sounds` 集合才会生效。
+2. 白噪音：先在本机跑 `./scripts/build-ffmpeg.sh`（Docker 要开着），再用开发者工具上传 `soundApi`；云开发控制台把 `soundApi` 超时设为 60 秒、内存调到 512MB 以上（建议 1024MB）。
+3. 云开发控制台新建的 `sounds` 集合权限改成「所有用户不可读写」，云存储权限改成「仅创建者可读写」；微信公众平台隐私保护指引补充「选中的文件」用途。
+4. 云开发控制台可能提示为交接查询建复合索引（`familyId + babyId + type + happenedAt`，睡眠还要 `payload.endAt`）。索引未就绪时首页会标「今天最近一次」，主流程仍可用。
+5. `medRemind` 若还没上传，用药服务通知不会发出；小程序内的用药清单不受影响。
+6. 真机看：大字模式、夜奶记一笔、双人同时记护理/用药、邀请码加入、导出 xlsx。
+7. 白噪音真机看：把 `新录音 19.m4a` 发到文件传输助手走完整上传流程，确认 iOS 聊天选文件能筛出 m4a、静音键下有声、播放时亮屏、定时到点停、锁屏会停（预期）、30 分钟循环接缝、夜间和大字模式、第二个家庭成员共用列表。
 
 ## 本轮验收清单
 
+0. 白噪音：文件传输助手 → 我的 → 白噪音 → 添加录音 → 上传并处理 ≤ 60 秒；播放循环无停顿、音量一致；定时 15 分钟到点自动停；删除后列表和文件都没了。
 1. iPhone 12/13：今天首屏能读完三条交接；记一笔 → 沿用奶量 → 保存 ≤ 3 次点击。
 2. 大字模式：文字不裁切、长名字与四位毫升可换行、按钮不被遮挡。
 3. 夜间（改系统时间到 21 点后）：首页/记录/表单/底栏一起变暗，按钮位置不变。

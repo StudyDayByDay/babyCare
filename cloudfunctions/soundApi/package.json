@@ -1,0 +1,12 @@
+{
+  "name": "soundApi",
+  "version": "1.0.0",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3",
+    "sax": "1.8.1"
+  },
+  "overrides": {
+    "sax": "1.8.1"
+  }
+}

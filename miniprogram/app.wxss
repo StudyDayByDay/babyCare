@@ -2106,3 +2106,43 @@ view.input.picker-face {
 .elder .dose-actions, .elder .split-head, .elder .split-extra { flex-wrap: wrap; }
 .dose-actions { justify-content: flex-end; }
 .form .save-bar .btn { padding: var(--sp-2) var(--sp-3); }
+
+/* ---------- 白噪音 ---------- */
+.noise-now { align-items: flex-start; }
+.noise-now .bubble { margin-right: var(--sp-3); flex-shrink: 0; }
+.noise-now-name { margin-top: 4rpx; }
+.noise-now-sub { margin-top: 4rpx; }
+.noise-controls { align-items: stretch; }
+.noise-timers { margin-top: -4rpx; }
+.noise-volume-head { align-items: baseline; margin-top: var(--sp-3); }
+.noise-volume-label { margin-bottom: 0; }
+.noise-slider { margin: var(--sp-1) 0; }
+.noise-adding {
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-control);
+  background: var(--surface-2);
+}
+.noise-empty { padding-top: 0; }
+.noise-row-main { min-height: var(--tap-min); }
+.noise-row-side { gap: var(--sp-1); }
+.noise-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-height: var(--tap-min);
+  min-width: 96rpx;
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-control);
+  color: var(--brand-ink);
+  font-size: var(--fs-label);
+  font-weight: 700;
+}
+.noise-action.is-pressed { background: var(--surface-2); }
+.noise-state {
+  flex-shrink: 0;
+  padding: 0 var(--sp-1);
+  color: var(--ink-3);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+}

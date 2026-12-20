@@ -12,7 +12,8 @@
     "pages/growth/index",
     "pages/vaccine/index",
     "pages/family/index",
-    "pages/export/index"
+    "pages/export/index",
+    "pages/white-noise/index"
   ],
   "window": {
     "navigationBarBackgroundColor": "#F9F7F3",

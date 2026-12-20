@@ -9,7 +9,7 @@ const exporter = require('./export')
 
 const COLLECTIONS = [
   'families', 'familyMembers', 'babies', 'records', 'dailySheets',
-  'medications', 'medDoses', 'subscriptions', 'growthMeasures', 'vaccines'
+  'medications', 'medDoses', 'subscriptions', 'growthMeasures', 'vaccines', 'sounds'
 ]
 
 let collectionsReady = false

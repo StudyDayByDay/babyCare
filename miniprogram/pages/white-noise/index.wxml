@@ -1,0 +1,164 @@
+<view class="page {{elder ? 'elder' : ''}} {{night ? 'night' : ''}}">
+  <block wx:if="{{loading}}">
+    <view class="skeleton-card">
+      <view class="skeleton-line w-40"></view>
+      <view class="skeleton-line"></view>
+    </view>
+    <view class="skeleton-card">
+      <view class="skeleton-line"></view>
+      <view class="skeleton-line w-70"></view>
+    </view>
+  </block>
+
+  <view wx:elif="{{pageError}}" class="card error-state">
+    <view class="heading">还没连上云</view>
+    <view class="caption mt-1">{{pageError}}</view>
+    <button class="btn btn-primary btn-block" hover-class="is-pressed" bindtap="retry">再试一次</button>
+  </view>
+
+  <block wx:else>
+    <view class="page-head">
+      <view class="page-head-main">
+        <view class="display">白噪音</view>
+        <view class="caption mt-1">把宝宝睡得香的声音录下来，处理好后循环播放。</view>
+      </view>
+      <view class="bubble lg solid-sleep head-icon">
+        <icon name="noise-w" size="{{52}}" elder="{{elder}}" />
+      </view>
+    </view>
+
+    <view class="card noise-player c-sleep" wx:if="{{player.soundId || hasReady}}">
+      <view class="list-main noise-now">
+        <view class="bubble solid-sleep">
+          <icon name="noise-w" size="{{44}}" elder="{{elder}}" />
+        </view>
+        <view class="list-text">
+          <view class="eyebrow">现在播放</view>
+          <view class="heading noise-now-name">{{player.soundId ? player.name : '还没在播放'}}</view>
+          <view class="caption noise-now-sub" wx:if="{{player.error}}">{{player.error}}</view>
+          <view class="caption noise-now-sub" wx:elif="{{player.soundId}}">{{player.timerText}}</view>
+          <view class="caption noise-now-sub" wx:else>点下面的一段声音开始播放</view>
+        </view>
+      </view>
+
+      <block wx:if="{{player.soundId}}">
+        <view class="pair noise-controls mt-3">
+          <button
+            class="btn btn-primary"
+            hover-class="is-pressed"
+            bindtap="onTogglePlay"
+          >{{player.actionText}}</button>
+          <button
+            class="btn btn-ghost"
+            hover-class="is-pressed"
+            bindtap="onStopPlay"
+          >停止</button>
+        </view>
+
+        <view class="label mt-4">定时停止</view>
+        <view class="segmented noise-timers">
+          <view
+            class="segmented-item {{player.timerMin === item.min ? 'on' : ''}}"
+            wx:for="{{timers}}"
+            wx:key="min"
+            data-min="{{item.min}}"
+            bindtap="onTimer"
+            hover-class="is-pressed"
+          >{{item.label}}</view>
+        </view>
+
+        <view class="row noise-volume-head">
+          <text class="label noise-volume-label">音量</text>
+          <text class="caption">{{player.volume}}%</text>
+        </view>
+        <slider
+          class="noise-slider"
+          min="0"
+          max="100"
+          step="5"
+          value="{{player.volume}}"
+          activeColor="{{slider.active}}"
+          backgroundColor="{{slider.background}}"
+          block-color="{{slider.block}}"
+          block-size="24"
+          bindchanging="onVolumeChanging"
+          bindchange="onVolume"
+        />
+        <view class="caption mt-1">手机放在一边，音量小一点，别贴着宝宝。</view>
+        <view class="caption mt-1">只在小程序开着、屏幕亮着时播放；锁屏或切到别的应用会停。</view>
+      </block>
+    </view>
+
+    <view class="card">
+      <view class="section-head">
+        <view class="heading">我的声音</view>
+        <button
+          wx:if="{{sounds.length}}"
+          class="btn btn-secondary btn-sm"
+          hover-class="is-pressed"
+          bindtap="onAdd"
+        >添加录音</button>
+      </view>
+
+      <view class="noise-adding mt-2" wx:if="{{adding}}">
+        <view class="list-title">{{adding.name}}</view>
+        <view class="list-sub">{{adding.text}}</view>
+        <view class="progress mt-2">
+          <view class="progress-fill brand" style="width: {{adding.percent}}%;"></view>
+        </view>
+      </view>
+
+      <view wx:if="{{!sounds.length && !adding}}" class="noise-empty">
+        <empty
+          icon="{{night ? 'noise-w' : 'noise'}}"
+          tone="sleep"
+          title="还没有哄睡声音"
+          hint="把录音发到微信「文件传输助手」，再点添加录音选它。会自动处理循环和音量。"
+          action-text="添加录音"
+          elder="{{elder}}"
+          bind:action="onAdd"
+        />
+      </view>
+      <view wx:else>
+        <view class="list-row noise-row" wx:for="{{sounds}}" wx:key="_id">
+          <view class="list-main noise-row-main" data-id="{{item._id}}" bindtap="onRowTap" hover-class="is-pressed">
+            <view class="bubble sm {{item.playing ? 'solid-sleep' : 'tone-sleep'}}">
+              <icon name="{{item.playing || night ? 'noise-w' : 'noise'}}" size="{{36}}" elder="{{elder}}" />
+            </view>
+            <view class="list-text">
+              <view class="list-title">{{item.name}}</view>
+              <view class="list-sub">{{item.statusText}}</view>
+            </view>
+          </view>
+          <view class="list-side noise-row-side">
+            <view
+              wx:if="{{item.canRetry}}"
+              class="noise-action"
+              data-id="{{item._id}}"
+              bindtap="onRetry"
+              hover-class="is-pressed"
+            >重试</view>
+            <view wx:elif="{{item.playing}}" class="noise-state">播放中</view>
+            <view
+              class="noise-action"
+              data-id="{{item._id}}"
+              bindtap="onMore"
+              hover-class="is-pressed"
+            >更多</view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view class="footnote">声音只在本家庭成员之间共用。不降噪、不变调，只调音量、接成循环。</view>
+  </block>
+
+  <sheet
+    show="{{sheet.show}}"
+    title="{{sheet.title}}"
+    items="{{sheet.items}}"
+    elder="{{elder}}"
+    bind:close="closeSheet"
+    bind:select="onSheetSelect"
+  />
+</view>

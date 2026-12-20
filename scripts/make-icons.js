@@ -37,7 +37,8 @@ const CATEGORY = [
   ['family', 'family_restroom', '#8C5FA0'],
   ['export', 'download', '#7A6E66'],
   ['baby', 'child_care', '#C94A26'],
-  ['stool', 'gastroenterology', '#B9770E']
+  ['stool', 'gastroenterology', '#B9770E'],
+  ['noise', 'graphic_eq', '#6E5BD8']
 ]
 
 function fetchText(url) {
